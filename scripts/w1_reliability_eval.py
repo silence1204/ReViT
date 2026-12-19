@@ -27,10 +27,12 @@ def main():
     # 置信度越高=越自信。若想"找风险", 用 -conf (越不自信=风险越高)
     # 但若置信度与误差不相关, -conf 排序也无效
     mean_valid_ratio = np.array([r.get("mean_valid_ratio", np.nan) for r in data])
+    perm_drift = np.array([r.get("permutation_drift", np.nan) for r in data])
     candidates = {
         "depth_conf (risk=-conf)": -depth_conf,
         "world_conf (risk=-conf)": -world_conf,
         "mean_valid_ratio (risk=-v)": -mean_valid_ratio,  # 有效投影比例越低=重叠越少=风险越高
+        "permutation_drift (risk=+d)": perm_drift,         # 位姿漂移越大=越不稳定=风险越高
         "stride (几何退化)": np.array([r["stride"] for r in data]),  # 已知失效源, 上界参考
     }
 

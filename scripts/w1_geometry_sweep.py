@@ -18,6 +18,7 @@ from geometry.pose import to_4x4, inv_se3
 from geometry.boreas_gt import load_camera_poses, umeyama_align
 from eval.pose_metrics import compute_ate, compute_rpe
 from signals.photometric import window_consistency
+from signals.permutation import permutation_stability
 
 SEQ_DIR = "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58"
 IMG_DIR = os.path.join(SEQ_DIR, "stride_sweep")
@@ -82,6 +83,9 @@ def main():
             # 跨视图重投影一致性信号（无需额外推理）
             cons = window_consistency(pred)
 
+            # 帧排列稳定性信号（K=2, n_trials=1）
+            perm = permutation_stability(runner, paths, K=2, n_trials=1)
+
             results.append({
                 "stride": stride, "window": w,
                 "ate": ate, "scale": s,
@@ -92,6 +96,8 @@ def main():
                 "world_conf": float(pred["world_conf"].mean()),
                 "mean_valid_ratio": cons["mean_valid_ratio"],
                 "min_valid_ratio": cons["min_valid_ratio"],
+                "permutation_drift": perm["permutation_drift"],
+                "stability_score": perm["stability_score"],
             })
             print(f"  stride={stride:2d} w{w}: ATE={ate:.3f}m RPErot={rot_e.mean():.2f}° "
                   f"RPEtrans={trans_e.mean():.3f}m conf_d={pred['depth_conf'].mean():.2f} conf_w={pred['world_conf'].mean():.2f}")
