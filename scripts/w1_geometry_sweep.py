@@ -23,7 +23,7 @@ IMG_DIR = os.path.join(SEQ_DIR, "stride_sweep")
 OUT = os.path.join(ROOT, "experiments", "geometry_sweep")
 os.makedirs(OUT, exist_ok=True)
 
-STRIDES = [1, 2, 5, 10]   # 106 帧 (跨度105) 支撑 stride<=10
+STRIDES = [1, 2, 5, 10, 20]   # 150 帧 (跨度149) 支撑 stride<=20
 WINDOW_LEN = 8
 N_WINDOWS = 8   # 每 stride 8 个窗口
 
