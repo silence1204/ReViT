@@ -49,19 +49,22 @@ def permutation_stability(runner, image_paths, K=2, n_trials=2, seed=0):
         pred = runner.predict(perm_paths)
         T_wc = inv_se3(to_4x4(pred["T_cw"]))
 
-        # GPT P0 修复：恢复原始物理帧顺序。
-        # VGGT 输出顺序 = perm_paths 顺序 = [perm[0], perm[1], ...]
-        # T_wc[k] 对应物理帧 perm[k]。用 inv_perm=argsort(perm) 还原到 [0,1,...,S-1]。
+        # GPT P0 修复1：恢复原始物理帧顺序。
         inv_perm = np.argsort(perm)
         T_wc = T_wc[inv_perm]
 
-        # 相对旋转漂移 (度): baseline 与排列后各帧的旋转差异
+        # GPT P0 修复2：比较相邻物理帧对的相对旋转，不受全局参考系变化影响。
+        # 直接比绝对旋转会因两次推理参考系不同引入虚假漂移。
         rot_drifts = []
-        for k in range(S):
-            Rb = base_Twc[k][:3, :3]
-            Rp = T_wc[k][:3, :3]
-            Rrel = Rb.T @ Rp
-            cosang = np.clip((np.trace(Rrel) - 1) / 2, -1, 1)
+        for k in range(S - 1):
+            Rb_i = base_Twc[k, :3, :3]
+            Rb_j = base_Twc[k + 1, :3, :3]
+            Rp_i = T_wc[k, :3, :3]
+            Rp_j = T_wc[k + 1, :3, :3]
+            R_base = Rb_i.T @ Rb_j
+            R_perm = Rp_i.T @ Rp_j
+            R_err = R_base.T @ R_perm
+            cosang = np.clip((np.trace(R_err) - 1) / 2, -1.0, 1.0)
             rot_drifts.append(float(np.degrees(np.arccos(cosang))))
 
         drift = float(np.mean(rot_drifts))
