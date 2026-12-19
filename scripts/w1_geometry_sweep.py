@@ -17,6 +17,7 @@ from infer.vggt_runner import VGGTRunner
 from geometry.pose import to_4x4, inv_se3
 from geometry.boreas_gt import load_camera_poses, umeyama_align
 from eval.pose_metrics import compute_ate, compute_rpe
+from signals.photometric import window_consistency
 
 SEQ_DIR = "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58"
 IMG_DIR = os.path.join(SEQ_DIR, "stride_sweep")
@@ -78,6 +79,9 @@ def main():
             ate, (R, t, s), _ = compute_ate(pred_xyz, gt_xyz, umeyama_align)
             rot_e, trans_e, ang_e = compute_rpe(T_wc_pred, T_wc_gt, scale=s)
 
+            # 跨视图重投影一致性信号（无需额外推理）
+            cons = window_consistency(pred)
+
             results.append({
                 "stride": stride, "window": w,
                 "ate": ate, "scale": s,
@@ -86,6 +90,8 @@ def main():
                 "rpe_angle_mean": ang_e.mean(),
                 "depth_conf": float(pred["depth_conf"].mean()),
                 "world_conf": float(pred["world_conf"].mean()),
+                "mean_valid_ratio": cons["mean_valid_ratio"],
+                "min_valid_ratio": cons["min_valid_ratio"],
             })
             print(f"  stride={stride:2d} w{w}: ATE={ate:.3f}m RPErot={rot_e.mean():.2f}° "
                   f"RPEtrans={trans_e.mean():.3f}m conf_d={pred['depth_conf'].mean():.2f} conf_w={pred['world_conf'].mean():.2f}")
