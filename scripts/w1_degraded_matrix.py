@@ -51,10 +51,17 @@ def load_degraded_img(path, cfg):
 def main():
     runner = VGGTRunner()
 
-    # GT (idx 0-7)
+    # GPT P0 修复：GT 用时间戳映射，而非 data[0:8]。
+    # FILES 前 8 张图不一定对应 CSV 前 8 行。
+    from geometry.boreas_gt import load_camera_poses
+    times, _ = load_camera_poses(os.path.join(SEQ_DIR, "applanix", "camera_poses.csv"))
+    ts_to_idx = {str(t): i for i, t in enumerate(times)}
     data = np.genfromtxt(os.path.join(SEQ_DIR, "applanix", "camera_poses.csv"),
                          delimiter=",", skip_header=1)
-    gt_rows = data[0:8]
+    # FILES 的时间戳 -> CSV 行号
+    frame_idxs = [ts_to_idx[f.replace(".png", "")] for f in FILES]
+    print(f"[GT] FILES 前 8 张图对应 CSV 行号: {frame_idxs}")
+    gt_rows = data[frame_idxs]
     T_enu = np.stack([get_transform(gt_rows[k]) for k in range(8)])
     T0inv = np.linalg.inv(T_enu[0])
     T_wc_gt = np.einsum("ij,njk->nik", T0inv, T_enu)

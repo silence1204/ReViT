@@ -48,22 +48,27 @@ def permutation_stability(runner, image_paths, K=2, n_trials=2, seed=0):
 
         pred = runner.predict(perm_paths)
         T_wc = inv_se3(to_4x4(pred["T_cw"]))
-        xyz = T_wc[:, :3, 3]
 
-        # 对齐到 baseline（Umeyama Sim3）
-        aligned, (R, t, s) = umeyama_align(xyz, base_xyz)
-        aligned = s * (R @ xyz.T).T + t
+        # GPT P0 修复：恢复原始物理帧顺序。
+        # VGGT 输出顺序 = perm_paths 顺序 = [perm[0], perm[1], ...]
+        # T_wc[k] 对应物理帧 perm[k]。用 inv_perm=argsort(perm) 还原到 [0,1,...,S-1]。
+        inv_perm = np.argsort(perm)
+        T_wc = T_wc[inv_perm]
 
-        # 取未交换帧的位姿漂移（交换过的位置预期会变，不算）
-        swapped = set()
-        for _ in range(K):
-            i = int(rng.integers(0, S - 1))  # 注意: 与上方不同的 rng 状态
-        # 简化：直接算所有帧平均漂移
-        drift = np.linalg.norm(aligned - base_xyz, axis=1).mean()
+        # 相对旋转漂移 (度): baseline 与排列后各帧的旋转差异
+        rot_drifts = []
+        for k in range(S):
+            Rb = base_Twc[k][:3, :3]
+            Rp = T_wc[k][:3, :3]
+            Rrel = Rb.T @ Rp
+            cosang = np.clip((np.trace(Rrel) - 1) / 2, -1, 1)
+            rot_drifts.append(float(np.degrees(np.arccos(cosang))))
+
+        drift = float(np.mean(rot_drifts))
         drifts.append(drift)
 
     drift = float(np.mean(drifts))
     return {
-        "permutation_drift": drift,           # 位姿轨迹漂移 (米)
+        "permutation_drift": drift,           # 旋转漂移 (度), 已恢复原始物理帧顺序
         "stability_score": 1.0 / (1.0 + drift),  # 越大越稳定
     }

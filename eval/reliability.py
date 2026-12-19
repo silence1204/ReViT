@@ -41,7 +41,8 @@ def ause(risk, error):
     rng = np.random.default_rng(0)
     errs_risk, errs_oracle, errs_rand = [], [], []
     for tau in taus:
-        k = max(int(n * (1 - tau)), 1)
+        # GPT P0 修复: 整数计算剔除数量 (避免浮点截断导致 k=[40,36,32,28,24,20,15,11,7,3])
+        k = max(round(n * (1 - tau)), 1)
         errs_oracle.append(error[order_err[:k]].mean())
         errs_risk.append(error[order_risk[:k]].mean())
         rs = [error[rng.permutation(n)[:k]].mean() for _ in range(50)]

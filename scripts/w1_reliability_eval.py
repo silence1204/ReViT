@@ -57,7 +57,7 @@ def main():
     print("\n解读:")
     print("- Spearman 越接近 +1: 风险越高误差越大(排序有效)")
     print("- AUSE 越接近 0: 风险排序接近 oracle; 接近 random(基准) = 排序失效")
-    print("- Recall@20%: 取风险最高20%样本, 命中top20%高误差的比例")
+    print("- Recall@20%: 取风险最高20%样本, 命中top20%高误差的比例; 随机期望=0.20")
 
 
 if __name__ == "__main__":
