@@ -25,29 +25,27 @@ def ause(risk, error):
     """
     AUSE (Area Under the Sparsification Error curve).
     逐步剔除"最高风险"样本，看剩余平均误差下降速度。
-    对比: risk-based vs oracle(按真实误差排序) vs random。
-    AUSE = ∫(误差_risk_based - 误差_oracle) d(tau), 越小越好。
+      - oracle: 剔除真实误差最大的样本（剩余最优）
+      - risk-based: 剔除 risk 最大的样本
+      - random: 随机剔除
+    剔除 tau 比例后，保留 (1-tau) 中 risk/error 最小的样本。
+    AUSE = ∫(errs_risk - errs_oracle) d(tau) / e0，非负，越小越好。
     """
     risk = np.asarray(risk)
     error = np.asarray(error)
     n = len(error)
     taus = np.linspace(0, 0.9, 10)   # 剔除比例
-    # oracle: 按误差降序剔除
-    order_err = np.argsort(-error)
-    # risk: 按 risk 降序剔除
-    order_risk = np.argsort(-risk)
-    # random 基准
+    # 升序: 保留前 k = 保留 risk/error 最小的 (1-tau) 比例
+    order_err = np.argsort(error)    # oracle: 保留误差最小的
+    order_risk = np.argsort(risk)     # risk-based: 保留 risk 最小的
     rng = np.random.default_rng(0)
     errs_risk, errs_oracle, errs_rand = [], [], []
     for tau in taus:
-        k = int(n * (1 - tau))
-        k = max(k, 1)
+        k = max(int(n * (1 - tau)), 1)
         errs_oracle.append(error[order_err[:k]].mean())
         errs_risk.append(error[order_risk[:k]].mean())
-        # random 平均
         rs = [error[rng.permutation(n)[:k]].mean() for _ in range(50)]
         errs_rand.append(np.mean(rs))
-    # AUSE: risk - oracle 曲线面积（相对初始误差归一）
     e0 = error.mean()
     ause_val = np.trapz(np.array(errs_risk) - np.array(errs_oracle), taus) / e0
     ause_rand = np.trapz(np.array(errs_rand) - np.array(errs_oracle), taus) / e0

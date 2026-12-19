@@ -42,11 +42,11 @@ def compute_rpe(T_wc_pred, T_wc_gt, scale):
         tp = scale * Zp[:3, 3]
         tg = Zg[:3, 3]
         trans_e.append(float(np.linalg.norm(tp - tg)))
-        # 平移方向角
+        # 平移方向角（无效样本记 NaN，避免把"无法评价"当作"完全正确"）
         n1, n2 = np.linalg.norm(tp), np.linalg.norm(tg)
         if n1 > 1e-9 and n2 > 1e-9:
             cosang = np.clip(np.dot(tp, tg) / (n1 * n2), -1, 1)
             ang_e.append(float(np.degrees(np.arccos(cosang))))
         else:
-            ang_e.append(0.0)
+            ang_e.append(np.nan)
     return np.array(rot_e), np.array(trans_e), np.array(ang_e)
