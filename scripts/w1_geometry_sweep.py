@@ -23,9 +23,9 @@ IMG_DIR = os.path.join(SEQ_DIR, "stride_sweep")
 OUT = os.path.join(ROOT, "experiments", "geometry_sweep")
 os.makedirs(OUT, exist_ok=True)
 
-STRIDES = [1, 2, 5]   # pilot: 32 帧只能支撑 stride<=5
+STRIDES = [1, 2, 5, 10]   # 106 帧 (跨度105) 支撑 stride<=10
 WINDOW_LEN = 8
-N_WINDOWS = 5   # pilot 窗口数
+N_WINDOWS = 8   # 每 stride 8 个窗口
 
 
 def frame_index_map(img_dir):
