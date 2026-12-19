@@ -1,100 +1,78 @@
 """
-geometry/boreas_gt.py — §3.7 Boreas GT 四步对齐协议
+geometry/boreas_gt.py — §3.7 Boreas GT 对齐（P0 修复版）
 
-Boreas 的 Applanix 参考轨迹不自动等于相机系 GT。必须显式实现四步：
-  1. 外参：applanix(IMU) -> lidar -> camera
-  2. 时间同步：camera_poses.csv 已为曝光中点校正，按图像时间戳取（本序列已对齐）
-  3. 坐标系转换：ENU(全局, IMU系) -> 相机系，统一到 T_wc 约定
-  4. 轨迹评估对齐：预测与 GT 做 SE(3)/Umeyama 对齐，先转相对起点 (float64)
-
-⚠️ 数值陷阱：UTM/ENU 全局坐标数值很大（百米级），必须先转相对序列起点，
-   全程 float64，避免隐式 float32 量化误差。
+关键修正（依据 pyboreas 官方 utils.get_transform）：
+  1. camera_poses.csv 直接给出相机传感器在 ENU 系的位姿 C_enu_camera。
+     → 不再调用 imu_to_camera() 外参链（那是错误的双重应用）。
+  2. 旋转约定改用官方 yawPitchRollToRot(heading, pitch, roll)，
+     其 sin 符号与组合顺序与此前自实现版本相反。
+  3. 全程 float64；先转相对首帧（消掉 ENU 大坐标），供后续 Sim3 对齐。
 """
 import os
 import numpy as np
 
 
-def load_calib(calib_dir):
-    """读取外参矩阵 (4x4)。返回 dict。"""
-    def _load(name):
-        return np.loadtxt(os.path.join(calib_dir, name), dtype=np.float64)
-    return {
-        "T_applanix_lidar": _load("T_applanix_lidar.txt"),   # lidar <- applanix?
-        "T_camera_lidar": _load("T_camera_lidar.txt"),       # camera <- lidar
-    }
+# ---- 官方旋转约定（与 pyboreas/utils/utils.py 完全一致）----
+def _roll(r):
+    return np.array([[1, 0, 0],
+                     [0, np.cos(r), np.sin(r)],
+                     [0, -np.sin(r), np.cos(r)]], dtype=np.float64)
+
+def _pitch(p):
+    return np.array([[np.cos(p), 0, -np.sin(p)],
+                     [0, 1, 0],
+                     [np.sin(p), 0, np.cos(p)]], dtype=np.float64)
+
+def _yaw(y):
+    return np.array([[np.cos(y), np.sin(y), 0],
+                     [-np.sin(y), np.cos(y), 0],
+                     [0, 0, 1]], dtype=np.float64)
+
+def yaw_pitch_roll_to_rot(y, p, r):
+    """官方约定: C_enu_sensor = roll(r) @ pitch(p) @ yaw(y)。"""
+    return _roll(r) @ _pitch(p) @ _yaw(y)
+
+
+def get_transform(row):
+    """
+    pyboreas 官方 get_transform：CSV 一行 -> 4x4 位姿（sensor 在 ENU 系）。
+    列索引: 0=GPSTime, 1=easting, 2=northing, 3=altitude,
+            7=roll, 8=pitch, 9=heading。
+    """
+    T = np.identity(4, dtype=np.float64)
+    C = yaw_pitch_roll_to_rot(row[9], row[8], row[7])
+    T[0, 3] = row[1]
+    T[1, 3] = row[2]
+    T[2, 3] = row[3]
+    T[0:3, 0:3] = C
+    return T
 
 
 def load_camera_poses(csv_path):
     """
-    读 camera_poses.csv。
-    列: GPSTime, easting, northing, altitude, vel..., roll, pitch, heading, ...
-    返回:
-      times: [N] int64 us 时间戳
-      T_enu_imu: [N,4,4]  Applanix(IMU) 在 ENU 全局系的位姿 (imu <- enu? 需按 pyboreas 约定)
-        位置 = (easting, northing, altitude)，姿态由 RPY 转旋转。
+    读 camera_poses.csv。返回:
+      times: [N] int64
+      T_enu_cam: [N,4,4] 相机在 ENU 全局系的位姿 (直接相机系, 无需外参链)
     """
     data = np.genfromtxt(csv_path, delimiter=",", skip_header=1, dtype=np.float64)
     times = data[:, 0].astype(np.int64)
-    t = data[:, 1:4]                       # easting, northing, altitude (ENU)
-    rpy = data[:, 7:10]                    # roll, pitch, heading
-    R = euler_to_rot(rpy[:, 0], rpy[:, 1], rpy[:, 2])   # [N,3,3]
-    T = np.zeros((len(t), 4, 4), dtype=np.float64)
-    T[:, :3, :3] = R
-    T[:, :3, 3] = t
-    T[:, 3, 3] = 1.0
+    T = np.stack([get_transform(data[i]) for i in range(len(data))])
     return times, T
-
-
-def euler_to_rot(roll, pitch, heading):
-    """
-    Applanix RPY (ENU 系) -> 旋转矩阵。
-    约定: R = Rz(heading) @ Ry(pitch) @ Rx(roll)。返回 [N,3,3]。
-    """
-    N = len(roll)
-    R = np.zeros((N, 3, 3), dtype=np.float64)
-    for i in range(N):
-        cr, sr = np.cos(roll[i]), np.sin(roll[i])
-        cp, sp = np.cos(pitch[i]), np.sin(pitch[i])
-        ch, sh = np.cos(heading[i]), np.sin(heading[i])
-        Rx = np.array([[1, 0, 0], [0, cr, -sr], [0, sr, cr]])
-        Ry = np.array([[cp, 0, sp], [0, 1, 0], [-sp, 0, cp]])
-        Rz = np.array([[ch, -sh, 0], [sh, ch, 0], [0, 0, 1]])
-        R[i] = Rz @ Ry @ Rx
-    return R
-
-
-def imu_to_camera(T_enu_imu, calib):
-    """
-    第 3 步：ENU 全局系 (IMU) -> 相机系。
-
-    pyboreas 约定:
-      frame.pose = T_enu_sensor (sensor <- enu 的逆，即 enu <- sensor)
-    本函数直接用标定链把 IMU 位姿转到相机位姿 (T_enu_camera)。
-
-    T_enu_cam = T_enu_imu @ T_imu_lidar @ T_lidar_camera
-      其中 T_imu_lidar = inv(T_applanix_lidar), T_lidar_camera = inv(T_camera_lidar)
-    """
-    T_imu_lidar = np.linalg.inv(calib["T_applanix_lidar"])
-    T_lidar_cam = np.linalg.inv(calib["T_camera_lidar"])
-    T_cam_enu = T_enu_imu @ T_imu_lidar @ T_lidar_cam
-    return T_cam_enu   # 相机在 ENU 全局系的位姿
 
 
 def relative_to_start(T):
     """
-    第 4 步前半：转相对序列起点 (float64)。
-    T_rel_i = T0^-1 @ T_i,  其中 T0 为第一帧。返回 [N,4,4]，数值缩小到局部量级。
+    转相对序列起点 (float64)。T_rel_i = T0^-1 @ T_i。
+    消掉 ENU 大坐标数值，供后续 Sim3 对齐与 RPE 计算。
     """
-    T0 = T[0]
-    T0inv = np.linalg.inv(T0)
+    T0inv = np.linalg.inv(T[0])
     return np.einsum("ij,njk->nik", T0inv, T)
 
 
 def umeyama_align(src, tgt, with_scale=True):
     """
-    SE(3)/Sim(3) 对齐：求 R,t,s 使 src ≈ s R src + t -> tgt。
-    返回对齐后的 src_aligned [N,3] 与变换 (R,t,s)。
-    用于 §3.7 第 4 步：预测轨迹与 GT 轨迹对齐后再算 ATE/RPE。
+    Sim(3) 对齐：求 R,t,s 使 src ≈ s·R·src + t -> tgt。
+    返回 (aligned [N,3], (R,t,s))。用于 ATE 评估，RPE 需复用同一尺度 s。
     """
     src = np.asarray(src, dtype=np.float64).reshape(-1, 3)
     tgt = np.asarray(tgt, dtype=np.float64).reshape(-1, 3)
