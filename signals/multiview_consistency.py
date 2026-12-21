@@ -1,5 +1,5 @@
 """
-signals/multiview_consistency.py — 多窗口位姿一致性信号（GPT P0）
+signals/multiview_consistency.py — 多窗口位姿一致性信号（GPT P0 + B组滑窗）
 
 核心思想:
   同一物理帧对 (i,j) 出现在多个不同的输入窗口中, VGGT 独立推理得到
@@ -11,10 +11,16 @@ signals/multiview_consistency.py — 多窗口位姿一致性信号（GPT P0）
   平移方向一致性:
     类似, 比较 t_ij^(a) 的方向角差异。
 
+B 组滑窗扩展 (T5):
+  同一 clip 取 W0(0-7)/W1(2-9)/W2(4-11) 三窗, 共享 4/5/6/7 四帧。
+  对共享帧对用 itertools.combinations 枚举全部 C(4,2)=6 对 (而非仅相邻 3 对),
+  每个共享对在 K 个窗口中独立推理 → 一致性越差越可能是几何退化难例。
+
 用法:
-  输入: 同一物理帧对在多个窗口中的相对位姿列表
-  输出: 该帧对的位姿一致性分数 (越低越一致)
+  旧接口 (相邻对):  window_group_consistency(window_results)
+  新接口 (全帧对): all_pairs_consistency(window_results)
 """
+import itertools
 import numpy as np
 
 
@@ -107,4 +113,61 @@ def window_group_consistency(window_results):
         "mean_rot_consistency": float(np.mean(rot_errs)) if rot_errs else np.nan,
         "mean_trans_dir_consistency": float(np.mean(trans_errs)) if trans_errs else np.nan,
         "n_pairs_used": len(rot_errs),
+    }
+
+
+def all_pairs_consistency(window_results, min_overlap=2):
+    """
+    T5 B 组滑窗: 对窗口集合中每个物理帧对 (i,j), 枚举其在多少窗口中独立出现。
+    出现 >= min_overlap 次才计入一致性 (否则统计无意义)。
+
+    与 window_group_consistency 的区别:
+      - 后者只枚举相邻对 (k, k+1)
+      - 本函数用 itertools.combinations 枚举窗口内全部 C(S,2) 对,
+        跨窗口聚合后只对共享 >=2 次的物理对求一致性
+
+    Args:
+        window_results: list[dict], 每个含 "frame_idxs"[S] 与 "T_wc"[S,4,4]
+        min_overlap: 物理对至少在几个窗口中出现才计入
+
+    Returns:
+        mean_rot_consistency: 平均旋转一致性误差(度)
+        mean_trans_dir_consistency: 平均平移方向一致性误差(度)
+        n_pairs_used: 参与统计的物理对数量
+        n_pairs_total: 全部物理对数量 (含出现 < min_overlap 的)
+        per_pair: dict {(i,j): {"rot":..., "trans":..., "n":...}} 每个物理对的明细
+    """
+    # 收集每个物理对 (a,b) 在各窗口中的相对位姿
+    pair_windows = {}  # (a,b) -> list of [4,4]
+    for wres in window_results:
+        idxs = wres["frame_idxs"]
+        Twc = wres["T_wc"]  # [S,4,4]
+        S = len(idxs)
+        for a, b in itertools.combinations(range(S), 2):
+            phys_pair = (int(idxs[a]), int(idxs[b]))
+            T_ij = rel_pose_from_window(Twc[a], Twc[b])
+            pair_windows.setdefault(phys_pair, []).append(T_ij)
+
+    per_pair = {}
+    rot_errs, trans_errs = [], []
+    for pair, rel_poses in pair_windows.items():
+        n = len(rel_poses)
+        if n >= min_overlap:
+            r = pair_consistency(rel_poses)
+            per_pair[f"{pair[0]}_{pair[1]}"] = {
+                "rot": r["rot_consistency"],
+                "trans": r["trans_dir_consistency"],
+                "n": n,
+            }
+            if not np.isnan(r["rot_consistency"]):
+                rot_errs.append(r["rot_consistency"])
+            if not np.isnan(r["trans_dir_consistency"]):
+                trans_errs.append(r["trans_dir_consistency"])
+
+    return {
+        "mean_rot_consistency": float(np.mean(rot_errs)) if rot_errs else np.nan,
+        "mean_trans_dir_consistency": float(np.mean(trans_errs)) if trans_errs else np.nan,
+        "n_pairs_used": len(rot_errs),
+        "n_pairs_total": len(pair_windows),
+        "per_pair": per_pair,
     }
