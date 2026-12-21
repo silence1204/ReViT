@@ -19,9 +19,11 @@ class VGGTRunner:
     def __init__(self, weights=None, device="cuda"):
         weights = weights or os.path.join(ROOT, "weights", "model.pt")
         self.dev = torch.device(device)
-        self.model = VGGT()
-        self.model.load_state_dict(torch.load(weights, map_location="cpu"))
-        self.model = self.model.to(self.dev)
+        # 直接加载到目标设备, 避免 CPU 上驻留多份权重导致 OOM
+        state = torch.load(weights, map_location=self.dev)
+        self.model = VGGT().to(self.dev)
+        self.model.load_state_dict(state)
+        del state
         self.model.eval()
 
     @torch.no_grad()

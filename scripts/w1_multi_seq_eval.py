@@ -17,12 +17,11 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from infer.vggt_runner import VGGTRunner
-from geometry.pose import to_4x4, inv_se3, umeyama_align
-from geometry.boreas_gt import load_camera_gt, build_relative_poses
-from eval.pose_metrics import ate, rpe
+from geometry.pose import to_4x4, inv_se3
+from geometry.boreas_gt import load_camera_poses, relative_to_start, umeyama_align
+from eval.pose_metrics import compute_ate, compute_rpe
 from signals.photometric import window_consistency
 from signals.depth_consistency import window_depth_consistency
-from signals.permutation import frame_permutation_stability
 
 MANIFEST = "/var/tmp/ljq2/data/boreas/window_manifest.json"
 CACHE_DIR = "/var/tmp/ljq2/experiments/multi_seq_cache"
@@ -30,11 +29,10 @@ SEQ_DIR = "/var/tmp/ljq2/data/boreas"
 
 
 def get_gt_poses(seq):
-    """加载序列 GT 相机位姿"""
+    """加载序列 GT 相机位姿, 返回 T_wc [N,4,4]"""
     csv_path = f"{SEQ_DIR}/{seq}/applanix/camera_poses.csv"
-    calib_dir = f"{SEQ_DIR}/{seq}/calib"
-    gt_wc = load_camera_gt(csv_path, calib_dir)
-    return gt_wc
+    times, T_wc = load_camera_poses(csv_path)
+    return T_wc
 
 
 def eval_window(w, runner, gt_wc):
@@ -50,19 +48,19 @@ def eval_window(w, runner, gt_wc):
     T_cw = to_4x4(pred["T_cw"])      # [S,4,4]
     T_wc_pred = inv_se3(T_cw)        # [S,4,4]
 
-    # GT 位姿
+    # GT 位姿 (相对窗口第一帧)
     frame_idxs = w["frame_idxs"]
     T_wc_gt = np.stack([gt_wc[i] for i in frame_idxs])
-    T_wc_gt_rel = build_relative_poses(T_wc_gt)
-    T_wc_pred_rel = build_relative_poses(T_wc_pred)
+    T_wc_gt_rel = relative_to_start(T_wc_gt)
+    T_wc_pred_rel = relative_to_start(T_wc_pred)
 
-    # Sim3 对齐 + ATE
-    s, R, t = umeyama_align(T_wc_pred_rel[:, :3, 3], T_wc_gt_rel[:, :3, 3])
-    pred_aligned = (s * R @ T_wc_pred_rel[:, :3, 3].T).T + t
-    ate_val = ate(pred_aligned, T_wc_gt_rel[:, :3, 3])
+    # Sim3 对齐 + ATE (复用尺度 s 给 RPE)
+    ate_val, (R, t, s), pred_aligned = compute_ate(
+        T_wc_pred_rel[:, :3, 3], T_wc_gt_rel[:, :3, 3], umeyama_align
+    )
 
-    # RPE
-    rpe_rot, rpe_trans, rpe_dir = rpe(T_wc_pred_rel, T_wc_gt_rel)
+    # RPE (尺度校正)
+    rpe_rot, rpe_trans, rpe_dir = compute_rpe(T_wc_pred_rel, T_wc_gt_rel, s)
 
     # 信号
     phot = window_consistency(pred)
