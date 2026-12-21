@@ -1,66 +1,61 @@
 """
-eval/reliability.py — 可靠性评估指标（AUSE / Spearman / Recall@K）
+eval/reliability.py — 统一可靠性评估指标
 
-目标：量化 VGGT 原生置信度能否"排序"位姿误差。
-  - Spearman: 置信度(风险) vs 真实误差的秩相关
-  - AUSE: 误差-排序曲线下面积（越接近0越好，随机基准=1）
-  - Recall@K: 取置信度(风险)最高的 K% 样本，覆盖了多少比例的高误差样本
-
-约定：
-  置信度越高=模型越自信。但我们要找的是"风险"——置信度与误差的关系。
-  若置信度与误差负相关（越自信越准），则 risk = -conf 能正确排序；
-  若不相关/正相关，risk=-conf 排序失效，AUSE 接近随机基准。
+按《ReViT 代码修改与验收指南》第 4 节参考实现统一口径:
+  - reliability_metrics(risk, error): 返回 n/k/hits/recall/random_recall/rho/ause
+  - risk 越大 = 风险越高 (调用方需自行按信号方向取正负, 见指南 03 节)
+  - error >= 0, 非负
+  - Spearman 使用平均秩 (rankdata), 常量输入返回 None
+  - AUSE 归一化, 与 Oracle 曲线梯形积分, 全零误差返回 None
+  - Recall@20% 使用 top_weights 处理同分跨越阈值
 """
 import numpy as np
-from scipy.stats import spearmanr
+from scipy.stats import rankdata
 
 
-def spearman_risk_vs_error(risk, error):
-    """Spearman: risk 与 error 的秩相关。正=风险越高误差越大(好)。"""
-    rho, p = spearmanr(risk, error)
-    return float(rho), float(p)
+def top_weights(x, k):
+    """x 中风险最高的 k 个样本的入选权重(处理同分跨越阈值)。"""
+    x = np.asarray(x, dtype=float)
+    cut = np.partition(x, len(x) - k)[len(x) - k]
+    above, tied = x > cut, x == cut
+    return above.astype(float) + tied * ((k - above.sum()) / tied.sum())
 
 
-def ause(risk, error):
+def reliability_metrics(risk, error):
     """
-    AUSE (Area Under the Sparsification Error curve).
-    逐步剔除"最高风险"样本，看剩余平均误差下降速度。
-      - oracle: 剔除真实误差最大的样本（剩余最优）
-      - risk-based: 剔除 risk 最大的样本
-      - random: 随机剔除
-    剔除 tau 比例后，保留 (1-tau) 中 risk/error 最小的样本。
-    AUSE = ∫(errs_risk - errs_oracle) d(tau) / e0，非负，越小越好。
-    """
-    risk = np.asarray(risk)
-    error = np.asarray(error)
-    n = len(error)
-    taus = np.linspace(0, 0.9, 10)   # 剔除比例
-    # 升序: 保留前 k = 保留 risk/error 最小的 (1-tau) 比例
-    order_err = np.argsort(error)    # oracle: 保留误差最小的
-    order_risk = np.argsort(risk)     # risk-based: 保留 risk 最小的
-    rng = np.random.default_rng(0)
-    errs_risk, errs_oracle, errs_rand = [], [], []
-    for tau in taus:
-        # GPT P0 修复: 整数计算剔除数量 (避免浮点截断导致 k=[40,36,32,28,24,20,15,11,7,3])
-        k = max(round(n * (1 - tau)), 1)
-        errs_oracle.append(error[order_err[:k]].mean())
-        errs_risk.append(error[order_risk[:k]].mean())
-        rs = [error[rng.permutation(n)[:k]].mean() for _ in range(50)]
-        errs_rand.append(np.mean(rs))
-    e0 = error.mean()
-    ause_val = np.trapz(np.array(errs_risk) - np.array(errs_oracle), taus) / e0
-    ause_rand = np.trapz(np.array(errs_rand) - np.array(errs_oracle), taus) / e0
-    return float(ause_val), float(ause_rand)
+    统一可靠性指标。
 
+    参数:
+        risk: 1D array, 风险值, 越大越风险高
+        error: 1D array, 真实误差, >= 0
 
-def recall_at_k(risk, error, k=0.2):
+    返回 dict:
+        n, k, hits, recall, random_recall, rho (None if 常量), ause (None if 零误差)
     """
-    Recall@K: 取 risk 最高的 k 比例样本，覆盖了多少 top-k% 高误差样本。
-    1.0=完美识别, 0.0=完全遗漏, 随机≈1.0(随机取k%覆盖k%高误差样本)。
-    """
-    n = len(error)
-    k_n = max(int(n * k), 1)
-    top_risk = set(np.argsort(-risk)[:k_n])
-    top_err = set(np.argsort(-error)[:k_n])
-    overlap = len(top_risk & top_err)
-    return overlap / len(top_err)
+    r, e = np.asarray(risk, float), np.asarray(error, float)
+    if r.ndim != 1 or e.shape != r.shape or len(r) < 5:
+        raise ValueError("expected two 1D arrays with at least 5 samples")
+    if not np.isfinite(r).all() or not np.isfinite(e).all() or (e < 0).any():
+        raise ValueError("invalid risk or error")
+    n = len(e)
+    k = max(1, round(0.20 * n))
+    hits = float(top_weights(r, k) @ top_weights(e, k))
+    rho = None
+    if np.ptp(r) > 0 and np.ptp(e) > 0:
+        rho = float(np.corrcoef(rankdata(r), rankdata(e))[0, 1])
+    area = None
+    if e.mean() > 0:
+        _, inv, counts = np.unique(r, return_inverse=True, return_counts=True)
+        group_mean = np.bincount(inv.ravel(), weights=e) / counts
+        ordered = np.repeat(group_mean, counts)
+        keep = np.unique(np.rint(n * (1 - np.arange(10) / 10))
+                         .astype(int).clip(1, n))[::-1]
+        risk_curve = np.cumsum(ordered)[keep - 1] / keep
+        oracle_curve = np.cumsum(np.sort(e))[keep - 1] / keep
+        gap = (risk_curve - oracle_curve) / e.mean()
+        area = float(np.sum((gap[1:] + gap[:-1]) * (-np.diff(keep) / n) / 2))
+        if area < -1e-9:
+            raise ArithmeticError("negative AUSE")
+        area = max(0.0, area)
+    return dict(n=n, k=k, hits=hits, recall=hits / k,
+                random_recall=k / n, rho=rho, ause=area)
