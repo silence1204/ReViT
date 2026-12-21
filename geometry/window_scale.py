@@ -57,7 +57,7 @@ def sync_window_scale(window_results, ref_offset=2, min_pairs=2):
             "frame_idxs": [8] 物理帧索引
             "T_wc": [8,4,4] float64 该窗世界系位姿 (任意尺度)
         ref_offset: 参考窗 offset, 默认 2 (W1)
-        min_pairs: 至少多少对共享平移比才计算 median, 否则返回 s=1.0
+        min_pairs: 至少多少对共享平移比才将 scale_valid 置真；不足时 s=1.0 且明确无效
 
     Returns:
         dict:
@@ -79,6 +79,10 @@ def sync_window_scale(window_results, ref_offset=2, min_pairs=2):
     if len(shared_frames) < 2:
         return {
             "scale": {o: 1.0 for o in by_offset if o != ref_offset},
+            "scale_valid": {o: False for o in by_offset if o != ref_offset},
+            "n_valid_ratios": {o: 0 for o in by_offset if o != ref_offset},
+            "ratio_iqr": {o: None for o in by_offset if o != ref_offset},
+            "ref_offset": int(ref_offset),
             "shared_pairs": [],
             "ratios_per_pair": {},
             "T_wc_scaled": {o: np.asarray(by_offset[o]["T_wc"]) for o in by_offset},
@@ -94,6 +98,9 @@ def sync_window_scale(window_results, ref_offset=2, min_pairs=2):
     )
 
     scales = {}
+    scale_valid = {}
+    n_valid_ratios = {}
+    ratio_iqr = {}
     ratios_per_pair = {}
     T_wc_scaled = {}
     for offset, w in by_offset.items():
@@ -113,11 +120,14 @@ def sync_window_scale(window_results, ref_offset=2, min_pairs=2):
                     ratios[pair] = ref_l / x_l
         ratios_per_pair[offset] = {f"{a}_{b}": r for (a, b), r in ratios.items()}
 
-        if len(ratios) >= min_pairs:
-            s = float(np.median(list(ratios.values())))
-        else:
-            s = 1.0  # 共享对太少, 不做尺度调整
+        values = list(ratios.values())
+        valid = len(values) >= min_pairs
+        s = float(np.median(values)) if valid else 1.0
         scales[offset] = s
+        scale_valid[offset] = valid
+        n_valid_ratios[offset] = len(values)
+        ratio_iqr[offset] = (float(np.percentile(values, 75) - np.percentile(values, 25))
+                             if values else None)
 
         # 仅缩放平移, 旋转不变
         T_wc = np.asarray(w["T_wc"], dtype=np.float64).copy()
@@ -126,6 +136,10 @@ def sync_window_scale(window_results, ref_offset=2, min_pairs=2):
 
     return {
         "scale": scales,
+        "scale_valid": scale_valid,
+        "n_valid_ratios": n_valid_ratios,
+        "ratio_iqr": ratio_iqr,
+        "ref_offset": int(ref_offset),
         "shared_pairs": [list(p) for p in shared_pairs],
         "ratios_per_pair": ratios_per_pair,
         "T_wc_scaled": T_wc_scaled,

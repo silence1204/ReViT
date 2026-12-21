@@ -80,6 +80,9 @@ def test_window_scale_basic():
     assert abs(s0 - 0.5) < 0.05, f"W0 尺度系数应≈0.5, 实际 {s0}"
     # W2 平移是 W1 的 0.5 倍, 要乘 2.0 才能对齐 W1 尺度
     assert abs(s4 - 2.0) < 0.05, f"W2 尺度系数应≈2.0, 实际 {s4}"
+    assert out["scale_valid"][0] and out["scale_valid"][4]
+    assert out["n_valid_ratios"][0] == 3
+    assert out["ref_offset"] == 2
 
     # 相邻对长度比验证: 共享对 (1004,1005) 的 W0 长度 / W1 长度
     w0_scaled = out["T_wc_scaled"][0]
@@ -111,8 +114,21 @@ def test_window_scale_no_gt():
     print("test_window_scale_no_gt 通过: 签名无 GT 参数")
 
 
+def test_window_scale_insufficient_support_is_explicit():
+    w0 = _make_window(0, 1000)
+    w1 = _make_window(1, 2000)
+    out = sync_window_scale([w0, w1], ref_offset=0)
+    assert out["scale"][1] == 1.0
+    assert out["scale_valid"][1] is False
+    assert out["n_valid_ratios"][1] == 0
+    assert out["ratio_iqr"][1] is None
+    assert out["ref_offset"] == 0
+    print("test_window_scale_insufficient_support_is_explicit 通过")
+
+
 if __name__ == "__main__":
     test_all_pairs_enumeration()
     test_window_scale_basic()
     test_window_scale_no_gt()
+    test_window_scale_insufficient_support_is_explicit()
     print("\ntests/test_multiview_window_scale.py 全部通过")

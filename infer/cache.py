@@ -12,6 +12,7 @@ infer/cache.py — 逐窗缓存体系
 import hashlib
 import json
 import os
+import zipfile
 
 import numpy as np
 
@@ -79,6 +80,21 @@ def _atomic_write(path, writer):
     os.replace(tmp, path)
 
 
+def _validate_arrays(n_frames, T_wc, K, depth_conf_pf, world_conf_pf):
+    """缓存必须对应完整的同一八帧窗口，维度和数值全部有效。"""
+    arrays = {
+        "T_wc": (np.asarray(T_wc), (n_frames, 4, 4)),
+        "K": (np.asarray(K), (n_frames, 3, 3)),
+        "depth_conf_pf": (np.asarray(depth_conf_pf), (n_frames,)),
+        "world_conf_pf": (np.asarray(world_conf_pf), (n_frames,)),
+    }
+    for name, (array, shape) in arrays.items():
+        if array.shape != shape:
+            raise ValueError(f"{name} shape={array.shape}, expected {shape}")
+        if not np.isfinite(array).all():
+            raise ValueError(f"non-finite {name}")
+
+
 def save_window_cache(run_dir, clip_id, window_id, frame_idxs, timestamps,
                       paths, T_wc, K, depth_conf_pf, world_conf_pf,
                       scores, infer_time, depth=None):
@@ -97,6 +113,10 @@ def save_window_cache(run_dir, clip_id, window_id, frame_idxs, timestamps,
         infer_time: float
         depth: 可选 [8,H,W] float32 (暂不启用)
     """
+    n_frames = len(frame_idxs)
+    if not (len(timestamps) == len(paths) == len(window_id["timestamps"]) == n_frames):
+        raise ValueError("frame_idxs/timestamps/paths/window_id 长度不一致")
+    _validate_arrays(n_frames, T_wc, K, depth_conf_pf, world_conf_pf)
     files = cache_files(run_dir, clip_id, window_id)
     meta = {
         "clip_id": list(clip_id),
@@ -138,10 +158,11 @@ def save_window_cache(run_dir, clip_id, window_id, frame_idxs, timestamps,
     return files["dir"]
 
 
-def load_window_cache(run_dir, clip_id, window_id):
+def load_window_cache(run_dir, clip_id, window_id, expected=None):
     """
-    加载缓存并做有效性核对。
-    权重/预处理/输入时间戳任一不符 → 返回 None (视为缺失, 重新推理)。
+    加载缓存并核对完整身份、输入路径及全部数组。
+    任一不符或残缺 → 返回 None（视为缺失，重新推理）。
+    expected 可传清单行，额外核对 frame_idxs/timestamps/paths/offset。
     """
     files = cache_files(run_dir, clip_id, window_id)
     if not (os.path.exists(files["meta"])
@@ -151,21 +172,40 @@ def load_window_cache(run_dir, clip_id, window_id):
     try:
         with open(files["meta"]) as f:
             meta = json.load(f)
-        # 核对输入
+        n_frames = len(window_id["timestamps"])
+        if n_frames == 0:
+            return None
         if meta["clip_id"] != list(clip_id):
+            return None
+        if int(meta["window_id"]["offset"]) != int(window_id["offset"]):
+            return None
+        if tuple(meta["window_id"]["timestamps"]) != tuple(window_id["timestamps"]):
             return None
         if tuple(meta["timestamps"]) != tuple(window_id["timestamps"]):
             return None
-        # 核对模型与预处理
+        if len(meta["frame_idxs"]) != n_frames or len(meta["paths"]) != n_frames:
+            return None
+        if expected is not None:
+            if [int(i) for i in meta["frame_idxs"]] != [int(i) for i in expected["frame_idxs"]]:
+                return None
+            if tuple(meta["timestamps"]) != tuple(float(t) for t in expected["timestamps"]):
+                return None
+            if [str(p) for p in meta["paths"]] != [str(p) for p in expected["paths"]]:
+                return None
+            if int(expected.get("offset", 0)) != int(window_id["offset"]):
+                return None
         if meta["preprocess_version"] != PREPROCESS_VERSION:
             return None
         if meta["weights_sha256"] != weights_summary():
             return None
-        npz = np.load(files["poses"])
-        if not np.isfinite(npz["T_wc"]).all():
-            return None
+        npz = np.load(files["poses"], allow_pickle=False)
+        _validate_arrays(n_frames, npz["T_wc"], npz["K"],
+                         npz["depth_conf_pf"], npz["world_conf_pf"])
         with open(files["scores"]) as f:
             scores = json.load(f)
+        if not isinstance(scores, dict):
+            return None
         return {"meta": meta, "poses": npz, "scores": scores}
-    except Exception:
+    except (KeyError, TypeError, ValueError, OSError, EOFError,
+            json.JSONDecodeError, zipfile.BadZipFile):
         return None

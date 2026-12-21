@@ -1,160 +1,196 @@
 """
-scripts/w2_bgroup_manifest.py — 生成 B 组多窗 manifest (T6)
+scripts/w2_bgroup_manifest.py — 生成 B 组多窗 manifest
 
-原始 window_manifest 每个 (seq, group, stride) 只给一个 8 帧窗口。
-B 组扩展: 对每个 base 窗口, 生成 offset 滑窗 (offset × stride 物理索引偏移)
-但必须确保所有滑窗末帧都在 camera 目录真实帧范围内 (用原始 manifest 所有 stride
-联合覆盖的 frame 集合做上界)。
+帧索引直接对应 applanix/camera_poses.csv 去表头后的 0-based 行号，
+timestamp 从 GPSTime 列精确读取整数，禁止用旧 manifest 的稀疏索引集合或时间插值。
 
-T6 试跑: 3 seq × group[0,4,8,12,16] × stride[1,5,20] × 2 offsets (W0/W1)
-  = 45 clips × 2 窗 = 90 窗
+协议：
+  double: offset 0/1，9 个节点；默认目录 experiments/bgroup_t6
+  triple: offset 0/2/4，12 个节点；默认目录 experiments/bgroup_triple
 
-共享帧: W0∩W1 = 7 帧 (stride 任意, W0 末帧 = base+7×stride, W1 首帧 = base+stride)
-
-输出:
-  <out_dir>/bgroup_manifest.json   所有合法窗口
-  <out_dir>/clip_manifest.jsonl     每个 clip 的元数据 + 合法窗口列表
+只生成清单并检查 PNG 文件与解码，不运行推理、不修改既有逐窗缓存。
 """
-import os, json, argparse, bisect
+import argparse
+import csv
+import json
+import os
+
+from PIL import Image
 
 SRC_MANIFEST = "/var/tmp/ljq2/data/boreas/window_manifest.json"
 SEQ_DIR = "/var/tmp/ljq2/data/boreas"
-
-# T6 试跑配置
 TARGET_GROUPS = [0, 4, 8, 12, 16]
 TARGET_STRIDES = [1, 5, 20]
-N_OFFSETS = 2  # W0 (offset=0), W1 (offset=1)
+PROTOCOLS = {
+    "double": {"offsets": (0, 1), "default_dir": "/var/tmp/ljq2/experiments/bgroup_t6"},
+    "triple": {"offsets": (0, 2, 4), "default_dir": "/var/tmp/ljq2/experiments/bgroup_triple"},
+}
 
 
-def build_frameset(src_windows):
-    """所有 stride 联合覆盖的 (seq -> set[frame_idx])。"""
-    frameset = {}
-    for w in src_windows:
-        seq = w["seq"]
-        frameset.setdefault(seq, set())
-        for f in w["frame_idxs"]:
-            frameset[seq].add(int(f))
-    return frameset
+def load_camera_timestamps(seq, seq_dir=SEQ_DIR):
+    path = os.path.join(seq_dir, seq, "applanix", "camera_poses.csv")
+    with open(path, newline="") as f:
+        reader = csv.DictReader(f)
+        if "GPSTime" not in (reader.fieldnames or []):
+            raise ValueError(f"{path} 缺少 GPSTime 列")
+        timestamps = [int(row["GPSTime"]) for row in reader]
+    if not timestamps:
+        raise ValueError(f"{path} 没有帧记录")
+    return timestamps
 
 
-def build_fmap(src_windows):
-    """所有 stride 联合 frame_idx -> timestamp 精确映射。"""
-    fmap = {}
-    for w in src_windows:
-        seq = w["seq"]
-        fmap.setdefault(seq, {})
-        for f, t in zip(w["frame_idxs"], w["timestamps"]):
-            fmap[seq][int(f)] = float(t)
-    return fmap
+def _png_status(path, image_cache):
+    """文件存在且 PIL 能完成解码才算 ready；同一路径只检查一次。"""
+    if path in image_cache:
+        return image_cache[path]
+    result = False
+    if os.path.isfile(path):
+        try:
+            with Image.open(path) as image:
+                image.load()
+            result = True
+        except (OSError, ValueError):
+            result = False
+    image_cache[path] = result
+    return result
 
 
-def frame_to_ts(seq, frame_idx, fmap):
-    m = fmap.get(seq, {})
-    if frame_idx in m:
-        return m[frame_idx]
-    idxs = sorted(m.keys())
-    if len(idxs) < 2:
-        raise ValueError(f"{seq} frame map too small")
-    i = bisect.bisect_left(idxs, frame_idx)
-    if i == 0:
-        lo, hi = idxs[0], idxs[1]
-    elif i == len(idxs):
-        lo, hi = idxs[-2], idxs[-1]
-    else:
-        lo, hi = idxs[i - 1], idxs[i]
-    t_lo, t_hi = m[lo], m[hi]
-    return t_lo + (frame_idx - lo) * (t_hi - t_lo) / (hi - lo)
-
-
-def expand_bgroup(src_windows):
-    frameset = build_frameset(src_windows)
-    fmap = build_fmap(src_windows)
-
-    # 每个 base clip
-    bases = {}  # (seq,group,stride) -> base_idx
+def expand_bgroup(src_windows, seq_dir=SEQ_DIR, offsets=(0, 1), protocol="double"):
+    bases = {}
     for w in src_windows:
         if w["group"] not in TARGET_GROUPS or w["stride"] not in TARGET_STRIDES:
             continue
-        key = (w["seq"], w["group"], w["stride"])
+        key = (w["seq"], int(w["group"]), int(w["stride"]))
         if key not in bases:
             bases[key] = int(w["frame_idxs"][0])
 
+    timelines = {seq: load_camera_timestamps(seq, seq_dir)
+                 for seq in sorted({key[0] for key in bases})}
+    image_cache = {}
     windows = []
     clips = []
 
     for (seq, group, stride), base_idx in sorted(bases.items()):
-        legal_windows = []
-        for offset in range(N_OFFSETS):
+        timeline = timelines[seq]
+        clip_windows = []
+        for offset in offsets:
             start = base_idx + offset * stride
             frame_idxs = [start + k * stride for k in range(8)]
-            # 必须所有 frame 都在 frameset 里
-            if not all(f in frameset.get(seq, set()) for f in frame_idxs):
-                continue
-            timestamps = [frame_to_ts(seq, f, fmap) for f in frame_idxs]
-            paths = [f"{SEQ_DIR}/{seq}/camera/{int(ts)}.png" for ts in timestamps]
-            legal_windows.append({
-                "seq": seq,
-                "group": group,
-                "stride": stride,
-                "offset": offset,
-                "frame_idxs": frame_idxs,
-                "timestamps": [int(t) for t in timestamps],
-                "paths": paths,
-            })
-
-        if len(legal_windows) >= 1:
-            clips.append({
+            if frame_idxs[-1] >= len(timeline):
+                raise IndexError(
+                    f"{seq} group={group} stride={stride} offset={offset}: "
+                    f"末帧 {frame_idxs[-1]} 超出 CSV 行数 {len(timeline)}"
+                )
+            timestamps = [timeline[f] for f in frame_idxs]
+            paths = [os.path.join(seq_dir, seq, "camera", f"{ts}.png")
+                     for ts in timestamps]
+            statuses = [_png_status(p, image_cache) for p in paths]
+            ready = all(statuses)
+            missing_paths = [p for p in paths if not os.path.isfile(p)]
+            decode_failed_paths = [p for p, ok in zip(paths, statuses)
+                                   if os.path.isfile(p) and not ok]
+            row = {
                 "seq": seq,
                 "group": group,
                 "stride": stride,
                 "base_idx": base_idx,
-                "legal_offsets": [w["offset"] for w in legal_windows],
-            })
-            windows.extend(legal_windows)
+                "offset": offset,
+                "protocol": protocol,
+                "frame_idxs": frame_idxs,
+                "timestamps": timestamps,
+                "paths": paths,
+                "ready": ready,
+                "missing_paths": missing_paths,
+                "decode_failed_paths": decode_failed_paths,
+            }
+            clip_windows.append(row)
+            windows.append(row)
 
+        ready_offsets = [int(w["offset"]) for w in clip_windows if w["ready"]]
+        clips.append({
+            "seq": seq,
+            "group": group,
+            "stride": stride,
+            "base_idx": base_idx,
+            "protocol": protocol,
+            "planned_offsets": list(offsets),
+            "legal_offsets": ready_offsets,
+            "complete": len(ready_offsets) == len(offsets),
+        })
     return windows, clips
+
+
+def _atomic_json(path, data):
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=2, allow_nan=False)
+    os.replace(tmp, path)
+
+
+def _cache_present(out_dir, w):
+    base = f"{w['seq']}__b{w['base_idx']}_s{w['stride']}/off{w['offset']}"
+    return all(os.path.isfile(os.path.join(out_dir, base, name))
+               for name in ("meta.json", "poses.npz", "scores.json"))
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out-dir", type=str,
-                    default="/var/tmp/ljq2/experiments/bgroup_t6")
+    ap.add_argument("--protocol", choices=sorted(PROTOCOLS), default="double")
+    ap.add_argument("--src-manifest", type=str, default=SRC_MANIFEST)
+    ap.add_argument("--seq-dir", type=str, default=SEQ_DIR)
+    ap.add_argument("--out-dir", type=str, default=None)
     args = ap.parse_args()
 
-    os.makedirs(args.out_dir, exist_ok=True)
+    protocol = PROTOCOLS[args.protocol]
+    out_dir = args.out_dir or protocol["default_dir"]
+    os.makedirs(out_dir, exist_ok=True)
+    with open(args.src_manifest) as f:
+        src = json.load(f)
+    windows, clips = expand_bgroup(
+        src, seq_dir=args.seq_dir, offsets=protocol["offsets"], protocol=args.protocol
+    )
 
-    src = json.load(open(SRC_MANIFEST))
-    windows, clips = expand_bgroup(src)
+    manifest_path = os.path.join(out_dir, "bgroup_manifest.json")
+    _atomic_json(manifest_path, windows)
+    clips_path = os.path.join(out_dir, "clip_manifest.jsonl")
+    tmp = clips_path + ".tmp"
+    with open(tmp, "w") as f:
+        for clip in clips:
+            f.write(json.dumps(clip, allow_nan=False) + "\n")
+    os.replace(tmp, clips_path)
 
-    manifest_path = os.path.join(args.out_dir, "bgroup_manifest.json")
-    json.dump(windows, open(manifest_path, "w"), indent=2)
+    missing_path = os.path.join(out_dir, "missing_images.csv")
+    tmp = missing_path + ".tmp"
+    with open(tmp, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=["seq", "frame_idx", "timestamp", "path", "reason"])
+        writer.writeheader()
+        seen_missing = set()
+        for w in windows:
+            for frame, ts, path in zip(w["frame_idxs"], w["timestamps"], w["paths"]):
+                reason = ("missing" if path in w["missing_paths"] else
+                          "decode_failed" if path in w["decode_failed_paths"] else None)
+                if reason is not None and path not in seen_missing:
+                    writer.writerow({"seq": w["seq"], "frame_idx": frame,
+                                     "timestamp": ts, "path": path, "reason": reason})
+                    seen_missing.add(path)
+    os.replace(tmp, missing_path)
 
-    clips_path = os.path.join(args.out_dir, "clip_manifest.jsonl")
-    with open(clips_path, "w") as f:
-        for c in clips:
-            f.write(json.dumps(c) + "\n")
-
-    ready_windows = sum(1 for w in windows
-                        if all(os.path.exists(p) for p in w["paths"]))
-
-    print(f"B 组 T6 manifest 生成:")
-    print(f"  clips: {len(clips)}  (目标 45)")
-    print(f"  windows: {len(windows)} (ready={ready_windows}/{len(windows)})")
+    ready_windows = sum(w["ready"] for w in windows)
+    cached_windows = sum(_cache_present(out_dir, w) for w in windows)
+    complete_clips = sum(c["complete"] for c in clips)
+    print(f"B 组 {args.protocol} 清单:")
+    print(f"  计划: {len(clips)} clips, {len(windows)} windows")
+    print(f"  文件与解码齐全: {ready_windows}/{len(windows)} windows, "
+          f"{complete_clips}/{len(clips)} clips")
+    print(f"  缓存文件齐全: {cached_windows}/{len(windows)} windows")
     print(f"  输出: {manifest_path}, {clips_path}")
-
-    # 共享帧统计
-    print()
-    print("各 stride W0∩W1 共享帧数 (理论):")
-    for s in TARGET_STRIDES:
-        if not clips:
-            break
-        first = [c for c in clips if c["stride"] == s][0]
-        base = first["base_idx"]
-        w0 = set(range(base, base + 8 * s, s))
-        w1 = set(range(base + s, base + 9 * s, s))
-        shared = sorted(w0 & w1)
-        fit = "✓" if len(shared) > 0 else "✗"
-        print(f"  stride={s} {fit}: 共享 {len(shared)} 帧 {shared}")
+    print(f"  缺失/解码失败图像: {len(seen_missing)}，明细 {missing_path}")
+    for stride in TARGET_STRIDES:
+        stride_windows = [w for w in windows if w["stride"] == stride]
+        stride_clips = [c for c in clips if c["stride"] == stride]
+        print(f"  stride {stride}: ready {sum(w['ready'] for w in stride_windows)}/"
+              f"{len(stride_windows)} windows, complete {sum(c['complete'] for c in stride_clips)}/"
+              f"{len(stride_clips)} clips")
 
 
 if __name__ == "__main__":

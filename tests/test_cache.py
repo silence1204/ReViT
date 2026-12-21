@@ -101,9 +101,35 @@ def test_invalid_score_is_null():
         print("test_invalid_score_is_null 通过")
 
 
+def test_identity_and_array_shape_are_checked():
+    """帧索引/路径不符或数组缺帧时，缓存不得命中。"""
+    with tempfile.TemporaryDirectory() as run_dir:
+        clip_id, wid, T_wc, K, ts = _fake_window("boreas-x", 1000, 5, 0)
+        frame_idxs = list(range(1000, 1040, 5))
+        paths = [f"/img/{i}.png" for i in frame_idxs]
+        save_window_cache(run_dir, clip_id, wid, frame_idxs, ts, paths,
+                          T_wc, K, [1.0] * 8, [1.0] * 8, {}, 1.0)
+        bad = {"frame_idxs": frame_idxs.copy(), "timestamps": ts,
+               "paths": paths.copy(), "offset": 0}
+        bad["frame_idxs"][2] += 1
+        assert load_window_cache(run_dir, clip_id, wid, expected=bad) is None
+        bad["frame_idxs"] = frame_idxs.copy()
+        bad["paths"][0] = "/img/other.png"
+        assert load_window_cache(run_dir, clip_id, wid, expected=bad) is None
+
+        from infer.cache import cache_files
+        pose_path = cache_files(run_dir, clip_id, wid)["poses"]
+        with open(pose_path, "wb") as f:
+            np.savez_compressed(f, T_wc=T_wc, K=K,
+                                depth_conf_pf=np.ones(7), world_conf_pf=np.ones(8))
+        assert load_window_cache(run_dir, clip_id, wid) is None
+        print("test_identity_and_array_shape_are_checked 通过")
+
+
 if __name__ == "__main__":
     test_save_and_load_roundtrip()
     test_three_windows_no_collision()
     test_stale_timestamp_returns_none()
     test_invalid_score_is_null()
+    test_identity_and_array_shape_are_checked()
     print("\ntests/test_cache.py 全部通过")
