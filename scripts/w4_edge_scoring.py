@@ -220,47 +220,59 @@ def attach_gt(rows):
 
 
 def evaluate(rows, score_key, err_key, n_sources=None):
-    """按边聚合: Top-1 命中率、选中/随机/Oracle 平均误差。"""
+    """按边聚合 Top-1 与误差；随机基线只在实际可评边上计算，并正确处理并列。"""
     grouped = defaultdict(list)
+    missing_error = 0
     for r in rows:
         if n_sources is not None and r["n_sources"] != n_sources:
             continue
+        key = (r["seq"], r["group"], r["stride"], r["i"], r["j"])
+        grouped[key].append(r)
         if not _finite(r.get(err_key)):
-            continue
-        grouped[(r["seq"], r["group"], r["stride"], r["i"], r["j"])].append(r)
+            missing_error += 1
 
     hits = 0
     edges = 0
-    sel_err, rand_err, oracle_err = [], [], []
-    for _, cands in grouped.items():
+    skipped_edges = 0
+    tie_edges = 0
+    sel_err, rand_err, oracle_err, random_top1 = [], [], [], []
+    for _, all_cands in grouped.items():
+        cands = [c for c in all_cands if _finite(c.get(err_key))]
         if len(cands) < 2:
+            skipped_edges += 1
             continue
         scored = [c for c in cands if _finite(c.get(score_key))]
         if not scored:
+            skipped_edges += 1
             continue
         edges += 1
-        errors = [float(c[err_key]) for c in cands]
-        best = min(errors)
+        errors = np.array([float(c[err_key]) for c in cands])
+        best = float(errors.min())
+        optimal = np.abs(errors - best) <= TIE_TOL
+        n_optimal = int(optimal.sum())
+        if n_optimal > 1:
+            tie_edges += 1
+        random_top1.append(n_optimal / len(cands))
+
         pick = min(scored, key=lambda c: (float(c[score_key]), c["offset"]))
         if abs(float(pick[err_key]) - best) <= TIE_TOL:
             hits += 1
         sel_err.append(float(pick[err_key]))
-        rand_err.append(float(np.mean(errors)))
+        rand_err.append(float(errors.mean()))
         oracle_err.append(best)
 
-    if edges == 0:
-        return {"n_edges": 0, "top1_score": None, "mean_selected": None,
-                "mean_random": None, "mean_oracle": None,
-                "expected_random_top1": None}
-    return {
+    result = {
         "n_edges": edges,
-        "top1_score": hits / edges,
-        "mean_selected": float(np.mean(sel_err)),
-        "mean_random": float(np.mean(rand_err)),
-        "mean_oracle": float(np.mean(oracle_err)),
-        "expected_random_top1": float(np.mean([1.0 / c for c in
-                                               (len(g) for g in grouped.values())])),
+        "n_skipped_edges": skipped_edges,
+        "n_missing_error_candidates": missing_error,
+        "n_tie_edges": tie_edges,
+        "top1_score": hits / edges if edges else None,
+        "mean_selected": float(np.mean(sel_err)) if edges else None,
+        "mean_random": float(np.mean(rand_err)) if edges else None,
+        "mean_oracle": float(np.mean(oracle_err)) if edges else None,
+        "expected_random_top1": float(np.mean(random_top1)) if edges else None,
     }
+    return result
 
 
 def summarize(rows, strides):

@@ -85,6 +85,29 @@ def test_evaluate_top1_and_means():
     print("test_evaluate_top1_and_means 通过")
 
 
+def test_evaluate_random_baseline_with_ties_and_missing():
+    rows = [
+        _row(3, 0, 1.0, 0.1, 0.9, 1.0, 1.0, 1.0, 1.0, i=1000),
+        _row(3, 2, 2.0, 0.2, 0.8, 2.0, 2.0, 1.0, 2.0, i=1000),
+        _row(3, 4, 3.0, 0.3, 0.7, 3.0, 3.0, 2.0, 3.0, i=1000),
+        _row(3, 0, 1.0, 0.1, 0.9, 1.0, 1.0, 1.0, 1.0, i=1002),
+        _row(3, 2, 2.0, 0.2, 0.8, 2.0, 2.0, None, 2.0, i=1002),
+        _row(3, 4, 3.0, 0.3, 0.7, 3.0, 3.0, 2.0, 3.0, i=1002),
+        _row(3, 0, 1.0, 0.1, 0.9, 1.0, 1.0, None, 1.0, i=1004),
+        _row(3, 2, 2.0, 0.2, 0.8, 2.0, 2.0, None, 2.0, i=1004),
+        _row(3, 4, 3.0, 0.3, 0.7, 3.0, 3.0, None, 3.0, i=1004),
+    ]
+    w4.score_candidates(rows)
+    res = w4.evaluate(rows, "s_rot", "gt_rot_err_deg")
+    assert res["n_edges"] == 2
+    assert res["n_skipped_edges"] == 1
+    assert res["n_missing_error_candidates"] == 4
+    assert res["n_tie_edges"] == 1
+    # 第一条边 2/3 个候选并列最优，第二条边 1/2 个有效候选最优。
+    assert abs(res["expected_random_top1"] - ((2 / 3 + 1 / 2) / 2)) < 1e-12
+    print("test_evaluate_random_baseline_with_ties_and_missing 通过")
+
+
 def test_direction_undefined_for_near_zero_translation():
     assert w4._dir_angle(np.array([0.0, 0.0, 0.0]), np.array([1.0, 0.0, 0.0])) is None
     ang = w4._dir_angle(np.array([1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0]))
@@ -97,5 +120,6 @@ if __name__ == "__main__":
     test_two_source_drops_divergence()
     test_three_source_uses_divergence_and_window_control()
     test_evaluate_top1_and_means()
+    test_evaluate_random_baseline_with_ties_and_missing()
     test_direction_undefined_for_near_zero_translation()
     print("\ntests/test_edge_scoring.py 全部通过")
