@@ -51,13 +51,17 @@ def get_gt_poses(seq):
 
 
 def build_window_keys(w):
-    """从 manifest 行推 clip_id / window_id。base_idx = 第一帧物理索引。"""
+    """从 manifest 行推 clip_id / window_id。
+    clip_id.base_idx = frame_idxs[0] - offset * stride (反推同一 clip 的公共 base)
+    window_id.offset = offset (B 组 manifest 有此字段, 普通 manifest 默认 0)
+    这样 W0(base=1000,offset=0) 和 W1(base=1001,offset=1) 会落在同一 clip_id=(seq,1000,1)
+    下, window_dirname 分别是 off0 和 off1。
+    """
     seq = w["seq"]
-    base = w["frame_idxs"][0]
     stride = w["stride"]
+    offset = int(w.get("offset", 0))
+    base = w["frame_idxs"][0] - offset * stride
     clip_id = make_clip_id(seq, base, stride)
-    # offset 相对 base 的帧序号差 (stride>1 时窗口是连续 stride 步, offset=0)
-    offset = 0
     wid = make_window_id(clip_id, offset, w["timestamps"])
     return clip_id, wid
 
@@ -163,6 +167,7 @@ def eval_window(w, runner, gt_wc, run_dir=None):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--manifest", type=str, default=MANIFEST, help="窗口清单 JSON 路径")
     ap.add_argument("--max-windows", type=int, default=0)
     ap.add_argument("--gpu", type=int, default=1)
     ap.add_argument("--output-dir", type=str, default=None, help="隔离试跑输出目录 (同时是逐窗缓存根)")
@@ -173,7 +178,7 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     out_file = os.path.join(out_dir, "multi_seq_results.json")
 
-    manifest = json.load(open(MANIFEST))
+    manifest = json.load(open(args.manifest))
     if args.max_windows > 0:
         manifest = manifest[:args.max_windows]
 
