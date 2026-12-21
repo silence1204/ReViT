@@ -203,6 +203,7 @@ def clip_metrics(traj, gt_poses, nodes):
         "ate": float(ate),
         "rpe_rot": float(np.mean(rpe_rot)) if rpe_rot.size else None,
         "rpe_trans": float(np.mean(rpe_trans)) if rpe_trans.size else None,
+        "sim3_scale": float(np.asarray(s).reshape(-1)[0]),
     }
 
 
@@ -221,6 +222,7 @@ def _aggregate(values):
 def run_method(clips, gt_cache, method, rng=None, tau=TAU):
     per_clip = []
     for key, edge_map in sorted(clips.items()):
+        t0 = time.time()
         seq = key[0]
         if len(edge_map) != 11:
             continue
@@ -229,6 +231,7 @@ def run_method(clips, gt_cache, method, rng=None, tau=TAU):
         else:
             traj, nodes = build_trajectory(edge_map, method, rng=rng, tau=tau)
         m = clip_metrics(traj, gt_cache[seq], nodes)
+        m["runtime_sec"] = time.time() - t0
         m.update({"seq": seq, "group": key[1], "stride": key[2], "base": key[3],
                   "method": method})
         per_clip.append(m)
@@ -252,7 +255,13 @@ def average_seed_runs(runs):
                                       if r["rpe_rot"] is not None])),
             "rpe_trans": float(np.mean([r["rpe_trans"] for r in rows
                                         if r["rpe_trans"] is not None])),
+            "sim3_scale": (float(np.mean([r["sim3_scale"] for r in rows
+                                         if r.get("sim3_scale") is not None]))
+                           if any(r.get("sim3_scale") is not None for r in rows) else None),
             "n_seeds": len(rows),
+            "runtime_sec": float(np.mean([r["runtime_sec"] for r in rows
+                                          if r.get("runtime_sec") is not None]))
+                           if any(r.get("runtime_sec") is not None for r in rows) else None,
         })
     return averaged
 
@@ -523,6 +532,8 @@ def main():
                     "degraded_vs_B2_over_10pct"):
             summary[key] = paired.get(key)
         summary["runtime_sec"] = timings[method]
+        summary["sim3_scale"] = _aggregate([c.get("sim3_scale") for c in subset])
+        summary["runtime_per_clip_sec"] = _aggregate([c.get("runtime_sec") for c in subset])
 
     # B1 的胜率按全部种子平均, 避免只用种子 0 的偶然结果
     if b1_runs:
@@ -603,7 +614,8 @@ def main():
     csv_path = os.path.join(args.out_dir, "trajectory_per_clip.csv")
     write_csv_atomic(csv_path, per_clip_all,
                      ["seq", "group", "stride", "base", "method", "ate",
-                      "delta_ate_vs_B2", "rpe_rot", "rpe_trans"])
+                      "delta_ate_vs_B2", "rpe_rot", "rpe_trans", "sim3_scale",
+                      "runtime_sec"])
 
     print("\n轨迹对比 (12 节点 / 11 边, 每条轨迹整段 Sim(3) 对齐)")
     print(f"{'方法':<12}{'片段':>6}{'ATE均值':>10}{'ATE中位':>10}{'ATE P90':>10}"
