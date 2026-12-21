@@ -18,6 +18,9 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from infer.vggt_runner import VGGTRunner
+from infer.cache import (
+    make_clip_id, make_window_id, save_window_cache, load_window_cache,
+)
 from geometry.pose import to_4x4, inv_se3
 from geometry.boreas_gt import load_camera_poses, relative_to_start, umeyama_align
 from eval.pose_metrics import compute_ate, compute_rpe
@@ -25,7 +28,7 @@ from signals.photometric import window_consistency
 from signals.depth_consistency import window_depth_consistency
 
 MANIFEST = "/var/tmp/ljq2/data/boreas/window_manifest.json"
-CACHE_DIR = "/var/tmp/ljq2/experiments/multi_seq_cache"
+CACHE_DIR = "/var/tmp/ljq2/experiments/multi_seq_v2"
 SEQ_DIR = "/var/tmp/ljq2/data/boreas"
 
 
@@ -47,40 +50,93 @@ def get_gt_poses(seq):
     return T_wc
 
 
-def eval_window(w, runner, gt_wc):
-    """对单个窗口跑推理 + 信号 + 指标"""
+def build_window_keys(w):
+    """从 manifest 行推 clip_id / window_id。base_idx = 第一帧物理索引。"""
+    seq = w["seq"]
+    base = w["frame_idxs"][0]
+    stride = w["stride"]
+    clip_id = make_clip_id(seq, base, stride)
+    # offset 相对 base 的帧序号差 (stride>1 时窗口是连续 stride 步, offset=0)
+    offset = 0
+    wid = make_window_id(clip_id, offset, w["timestamps"])
+    return clip_id, wid
+
+
+def eval_window(w, runner, gt_wc, run_dir=None):
+    """对单个窗口跑推理 + 信号 + 指标。
+    run_dir 给出时: 先查逐窗缓存, 命中则跳过推理直接用缓存结果;
+    未命中推理后写缓存。
+    """
     paths = w["paths"]
     if not all(os.path.exists(p) for p in paths):
         return None
 
-    t0 = time.time()
-    pred = runner.predict(paths)
-    infer_time = time.time() - t0
+    clip_id, wid = build_window_keys(w)
 
-    T_cw = to_4x4(pred["T_cw"])      # [S,4,4]
-    T_wc_pred = inv_se3(T_cw)        # [S,4,4]
+    # 1) 尝试缓存恢复
+    if run_dir is not None:
+        hit = load_window_cache(run_dir, clip_id, wid)
+        if hit is not None:
+            T_wc_pred = hit["poses"]["T_wc"]
+            depth_conf_pf = hit["poses"]["depth_conf_pf"].tolist()
+            world_conf_pf = hit["poses"]["world_conf_pf"].tolist()
+            depth_conf_mean = float(np.mean(depth_conf_pf))
+            world_conf_mean = float(np.mean(world_conf_pf))
+            infer_time = hit["meta"].get("infer_time", 0.0)
+            scores = hit["scores"]
+            from_cache = True
+        else:
+            from_cache = False
+    else:
+        from_cache = False
 
-    # GT 位姿 (相对窗口第一帧)
+    # 2) 未命中 → 推理
+    if not from_cache:
+        t0 = time.time()
+        pred = runner.predict(paths)
+        infer_time = time.time() - t0
+
+        T_cw = to_4x4(pred["T_cw"])      # [S,4,4]
+        T_wc_pred = inv_se3(T_cw)        # [S,4,4]
+
+        depth_conf_mean, depth_conf_pf = confidence_stats(pred, "depth_conf", len(paths))
+        world_conf_mean, world_conf_pf = confidence_stats(pred, "world_conf", len(paths))
+
+        # 信号
+        phot = window_consistency(pred)
+        dc = window_depth_consistency(pred)
+        scores = {
+            "mean_valid_ratio": float(phot["mean_valid_ratio"]),
+            "min_valid_ratio": float(phot["min_valid_ratio"]),
+            "mean_depth_consistency_error": float(dc["mean_depth_consistency_error"]),
+            "mean_valid_depth_ratio": float(dc["mean_valid_depth_ratio"]),
+        }
+
+        # 保存逐窗缓存 (GT 指标不入缓存, 因为 GT 可随时重算)
+        if run_dir is not None:
+            save_window_cache(
+                run_dir, clip_id, wid,
+                frame_idxs=w["frame_idxs"],
+                timestamps=w["timestamps"],
+                paths=paths,
+                T_wc=T_wc_pred,
+                K=pred.get("K") if "K" in pred else np.tile(np.eye(3), (len(paths), 1, 1)),
+                depth_conf_pf=depth_conf_pf,
+                world_conf_pf=world_conf_pf,
+                scores=scores,
+                infer_time=infer_time,
+            )
+
+    # 3) GT 对齐 + ATE/RPE (无论是否命中都基于 T_wc_pred 重算)
     frame_idxs = w["frame_idxs"]
     T_wc_gt = np.stack([gt_wc[i] for i in frame_idxs])
     T_wc_gt_rel = relative_to_start(T_wc_gt)
     T_wc_pred_rel = relative_to_start(T_wc_pred)
 
-    # Sim3 对齐 + ATE (复用尺度 s 给 RPE)
     ate_val, (R, t, s), pred_aligned = compute_ate(
         T_wc_pred_rel[:, :3, 3], T_wc_gt_rel[:, :3, 3], umeyama_align
     )
-
-    # RPE (尺度校正)
     rpe_rot, rpe_trans, rpe_dir = compute_rpe(T_wc_pred_rel, T_wc_gt_rel, s)
-
-    # 信号
-    phot = window_consistency(pred)
-    dc = window_depth_consistency(pred)
-
-    # 指南01项: 用真实字段 depth_conf / world_conf, 带校验
-    depth_conf_mean, depth_conf_per_frame = confidence_stats(pred, "depth_conf", len(paths))
-    world_conf_mean, world_conf_per_frame = confidence_stats(pred, "world_conf", len(paths))
 
     result = {
         "seq": w["seq"],
@@ -92,14 +148,15 @@ def eval_window(w, runner, gt_wc):
         "rpe_trans_mean": float(np.mean(rpe_trans)) if rpe_trans.tolist() else float("nan"),
         "rpe_dir_mean": float(np.nanmean(rpe_dir)) if rpe_dir.tolist() else float("nan"),
         "depth_conf": depth_conf_mean,
-        "depth_conf_per_frame": depth_conf_per_frame,
+        "depth_conf_per_frame": depth_conf_pf,
         "world_conf": world_conf_mean,
-        "world_conf_per_frame": world_conf_per_frame,
-        "mean_valid_ratio": phot["mean_valid_ratio"],
-        "min_valid_ratio": phot["min_valid_ratio"],
-        "mean_depth_consistency_error": dc["mean_depth_consistency_error"],
-        "mean_valid_depth_ratio": dc["mean_valid_depth_ratio"],
+        "world_conf_per_frame": world_conf_pf,
+        "mean_valid_ratio": scores["mean_valid_ratio"],
+        "min_valid_ratio": scores["min_valid_ratio"],
+        "mean_depth_consistency_error": scores["mean_depth_consistency_error"],
+        "mean_valid_depth_ratio": scores["mean_valid_depth_ratio"],
         "infer_time": infer_time,
+        "from_cache": from_cache,
     }
     return result
 
@@ -108,8 +165,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-windows", type=int, default=0)
     ap.add_argument("--gpu", type=int, default=1)
-    ap.add_argument("--output-dir", type=str, default=None, help="隔离试跑输出目录")
-    ap.add_argument("--resume", action="store_true", help="断点续跑: 跳过已完成窗口")
+    ap.add_argument("--output-dir", type=str, default=None, help="隔离试跑输出目录 (同时是逐窗缓存根)")
+    ap.add_argument("--resume", action="store_true", help="断点续跑: 跳过已写入 multi_seq_results.json 的窗口")
     args = ap.parse_args()
 
     out_dir = args.output_dir or CACHE_DIR
@@ -124,7 +181,7 @@ def main():
     ready = [w for w in manifest if all(os.path.exists(p) for p in w["paths"])]
     print(f"总窗口 {len(manifest)}, 图片齐全 {len(ready)}, 输出 {out_file}")
 
-    # 断点续跑: 加载已完成
+    # 断点续跑: 仅按 multi_seq_results.json 去重 (逐窗缓存由 eval_window 内部判断)
     done_keys = set()
     results = []
     if args.resume and os.path.exists(out_file):
@@ -139,23 +196,27 @@ def main():
     # 按序列加载 GT
     gt_cache = {}
     t_all = time.time()
+    n_cache_hit = 0
     for i, w in enumerate(ready):
         if w["seq"] not in gt_cache:
             gt_cache[w["seq"]] = get_gt_poses(w["seq"])
         gt_wc = gt_cache[w["seq"]]
 
-        r = eval_window(w, runner, gt_wc)
+        r = eval_window(w, runner, gt_wc, run_dir=out_dir)
         if r is not None:
             results.append(r)
+            if r.get("from_cache"):
+                n_cache_hit += 1
         # 每成功一窗就保存 (原子改名)
         tmp = out_file + ".tmp"
         json.dump(results, open(tmp, "w"), indent=2, allow_nan=False)
         os.replace(tmp, out_file)
         if (i + 1) % 10 == 0:
             elapsed = time.time() - t_all
-            print(f"  [{i+1}/{len(ready)}] 用时 {elapsed:.0f}s, 已完成 {len(results)}", flush=True)
+            print(f"  [{i+1}/{len(ready)}] 用时 {elapsed:.0f}s, 已完成 {len(results)} (缓存命中 {n_cache_hit})", flush=True)
 
     print(f"\n完成: {len(results)} 窗口, 输出 {out_file}")
+    print(f"缓存命中 {n_cache_hit}/{len(ready)}")
     print(f"总用时 {(time.time()-t_all)/60:.1f} 分钟")
 
 
