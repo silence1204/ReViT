@@ -93,6 +93,32 @@ def test_clip_metrics_perfect_trajectory():
     print("test_clip_metrics_perfect_trajectory 通过")
 
 
+def test_oracle_selects_best_rotation_and_translation():
+    gt_z = _Z(rot_deg=0.0, tx=1.0)
+    cands = [_cand(0, _Z(rot_deg=10.0, tx=1.1)),
+             _cand(2, _Z(rot_deg=1.0, tx=5.0))]
+    Z = w5.select_oracle_pose(cands, gt_z, scale=1.0)
+    np.testing.assert_allclose(Z[:3, :3], _rot_z(1.0), atol=1e-12)
+    np.testing.assert_allclose(Z[:3, 3], [1.1, 0.0, 0.0])
+    print("test_oracle_selects_best_rotation_and_translation 通过")
+
+
+def test_oracle_trajectory_recovers_perfect_sources():
+    edge_map = {}
+    gt = {}
+    for k in range(4):
+        gt[1000 + k] = _Z(tx=float(k))
+    for k in range(3):
+        i, j = 1000 + k, 1001 + k
+        edge_map[(i, j)] = [_cand(0, _Z(rot_deg=10.0, tx=1.0)),
+                            _cand(2, _Z(rot_deg=0.0, tx=1.0))]
+    traj, nodes = w5.build_oracle_trajectory(edge_map, gt)
+    metrics = w5.clip_metrics(traj, gt, nodes)
+    assert metrics["ate"] < 1e-9
+    assert metrics["rpe_rot"] < 1e-9
+    print("test_oracle_trajectory_recovers_perfect_sources 通过")
+
+
 if __name__ == "__main__":
     test_quat_roundtrip_and_rot_mean()
     test_fixed_priority_prefers_offset_two()
@@ -100,4 +126,6 @@ if __name__ == "__main__":
     test_soft_and_equal_fusion_midpoint()
     test_trajectory_accumulation()
     test_clip_metrics_perfect_trajectory()
+    test_oracle_selects_best_rotation_and_translation()
+    test_oracle_trajectory_recovers_perfect_sources()
     print("\ntests/test_trajectory_fusion.py 全部通过")

@@ -10,9 +10,10 @@ T_wc_j = T_wc_i @ Z_ij。旋转在 SO(3) 上求加权均值, 平移在尺度同�
   B2 等权融合   所有来源等权
   B3 硬选择     旋转、平移分别选风险最低的来源
   B4 软融合     两分支分别用 softmax(-S/τ), τ=0.25
+  Oracle_gt    逐边用 GT 分别选旋转和平移来源，仅估计上界，非可部署方法
 
 评价: 每条预测轨迹单独做一次整段 Sim(3) 对齐, 报告位置 ATE RMSE 与相邻帧 RPE。
-评分与融合均不使用 GT, GT 只在指标计算时使用。
+B0–B4 的评分与融合均不使用 GT；Oracle_gt 显式使用 GT，只用于诊断选优空间。
 """
 import argparse
 import csv
@@ -27,14 +28,15 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from geometry.boreas_gt import load_camera_poses, umeyama_align
-from eval.pose_metrics import compute_ate, compute_rpe
+from geometry.pose import relative_pose
+from eval.pose_metrics import compute_ate, compute_rpe, rot_deg
 import scripts.w4_edge_scoring as w4
 
 SEQ_DIR = "/var/tmp/ljq2/data/boreas"
 FIXED_PRIORITY = (2, 0, 4)
 TAU = 0.25
 B1_SEEDS = range(20)
-METHODS = ("B0_fixed", "B1_random", "B2_equal", "B3_select", "B4_soft")
+METHODS = ("B0_fixed", "B1_random", "B2_equal", "B3_select", "B4_soft", "Oracle_gt")
 
 
 def _mat_to_quat(R):
@@ -147,6 +149,40 @@ def build_trajectory(edge_map, method, rng=None, tau=TAU):
     return np.stack(traj), nodes
 
 
+def select_oracle_pose(cands, gt_z, scale):
+    """逐边贪心 Oracle：旋转和平移分别选 GT 误差最小的来源。
+
+    平移向量误差统一使用该片段 B2 轨迹的 Sim(3) 尺度，禁止逐边拟合尺度。
+    仅用于估计上界，不是可部署方法，也不保证全局最优。
+    """
+    rot_pick = min(cands, key=lambda c: (
+        rot_deg(c["_Z"][:3, :3], gt_z[:3, :3]), c["offset"]))
+    trans_pick = min(cands, key=lambda c: (
+        float(np.linalg.norm(scale * c["_Z"][:3, 3] - gt_z[:3, 3])), c["offset"]))
+    Z = np.eye(4)
+    Z[:3, :3] = rot_pick["_Z"][:3, :3]
+    Z[:3, 3] = trans_pick["_Z"][:3, 3]
+    return Z
+
+
+def build_oracle_trajectory(edge_map, gt_poses):
+    """用 GT 逐边选来源；平移比较尺度来自同片段 B2 轨迹的一次整段对齐。"""
+    b2_traj, nodes = build_trajectory(edge_map, "B2_equal")
+    gt = np.stack([gt_poses[n] for n in nodes])
+    _, (_, _, scale), _ = compute_ate(
+        b2_traj[:, :3, 3], gt[:, :3, 3], umeyama_align)
+    scale = float(np.asarray(scale).reshape(-1)[0])
+
+    T = np.eye(4)
+    traj = [T.copy()]
+    for i, j in sorted(edge_map.keys()):
+        gt_z = relative_pose(gt_poses[i], gt_poses[j])
+        Z = select_oracle_pose(edge_map[(i, j)], gt_z, scale)
+        T = T @ Z
+        traj.append(T.copy())
+    return np.stack(traj), nodes
+
+
 def clip_metrics(traj, gt_poses, nodes):
     gt = np.stack([gt_poses[n] for n in nodes])
     # compute_ate 返回 (ate, (R, t, s), pred_aligned)，尺度在第二个返回值里
@@ -177,7 +213,10 @@ def run_method(clips, gt_cache, method, rng=None):
         seq = key[0]
         if len(edge_map) != 11:
             continue
-        traj, nodes = build_trajectory(edge_map, method, rng=rng)
+        if method == "Oracle_gt":
+            traj, nodes = build_oracle_trajectory(edge_map, gt_cache[seq])
+        else:
+            traj, nodes = build_trajectory(edge_map, method, rng=rng)
         m = clip_metrics(traj, gt_cache[seq], nodes)
         m.update({"seq": seq, "group": key[1], "stride": key[2], "base": key[3],
                   "method": method})
@@ -281,6 +320,10 @@ def main():
         "n_edges": 11,
         "tau": args.tau,
         "methods": results,
+        "oracle_definition": (
+            "Oracle_gt 逐边贪心：旋转取最小 GT 旋转角误差，平移取最小 GT 平移向量误差；"
+            "所有候选共用该片段 B2 轨迹的一次 Sim(3) 尺度。仅估计上界，非全局最优。"
+        ),
         "by_stride_ate": {},
     }
     for stride in sorted({c["stride"] for c in per_clip_all}):
