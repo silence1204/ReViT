@@ -105,8 +105,8 @@ def load_clip_windows(manifest, cache_dir):
     return clips
 
 
-def build_candidates(clips):
-    """展开所有 (边, 来源)。此处不使用 GT。"""
+def build_candidates(clips, min_sources=2):
+    """展开所有 (边, 来源)。min_sources=1 时也保留单来源边 (轨迹拼接需要)。"""
     rows = []
     skipped = defaultdict(int)
     for (seq, group, stride, base), windows in sorted(clips.items()):
@@ -136,7 +136,7 @@ def build_candidates(clips):
                     z_by_edge[(i, j)][offset] = relative_pose(T[local[i]], T[local[j]])
 
         for (i, j), zs in z_by_edge.items():
-            if len(zs) < 2:
+            if len(zs) < min_sources:
                 continue
             for offset, Z in zs.items():
                 others = [zo for o, zo in zs.items() if o != offset]
@@ -157,11 +157,14 @@ def build_candidates(clips):
     return rows, skipped
 
 
-def score_candidates(rows):
-    """用开发集百分位合成风险分数。窗口特征由窗口继承, 双来源时去掉分歧项。"""
-    pct = {name: fit_percentile([r[name] for r in rows])
-           for name in WINDOW_FEATURES + DIVERGENCE_FEATURES}
+def fit_scores(rows):
+    """在给定候选集上拟合各特征的经验百分位函数。"""
+    return {name: fit_percentile([r[name] for r in rows])
+            for name in WINDOW_FEATURES + DIVERGENCE_FEATURES}
 
+
+def apply_scores(rows, pct):
+    """用已拟合的百分位合成风险分数。窗口特征由窗口继承, 双来源时去掉分歧项。"""
     for r in rows:
         for name, fn in pct.items():
             r[f"p_{name}"] = fn(r.get(name))
@@ -187,6 +190,11 @@ def score_candidates(rows):
             r["s_rot_win"] = None
             r["s_trans_win"] = None
     return pct
+
+
+def score_candidates(rows):
+    """在候选集自身上拟合并打分。"""
+    return apply_scores(rows, fit_scores(rows))
 
 
 def attach_gt(rows):
