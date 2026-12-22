@@ -17,8 +17,8 @@ BASE = "https://boreas.s3.us-west-2.amazonaws.com/"
 ROOT = Path("/var/tmp/ljq2/data/boreas")
 
 
-def download(key):
-    path = ROOT / key
+def download(key, root=ROOT):
+    path = Path(root) / key
     if path.exists():
         return
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -19,7 +19,7 @@ from scripts.w9_action_manifest import ACTION_SPECS, atomic_json
 from scripts.w9_local_actions import ACTIONS, atomic_csv, build_chain, clip_name, direction_deg
 
 ACTION_FIELDS = (
-    "seq", "group", "stride", "base", "date", "action", "status",
+    "seq", "group", "stride", "base", "batch_id", "date", "action", "status",
     "rpe_trans", "rpe_rot", "ate", "target_dir_deg", "target_dir_first_deg",
     "target_dir_last_deg", "target_dir_invalid", "fixed_scale_target_err",
     "scale", "sim3_scale", "extra_windows", "time_ms", "cache_hit", "error",
@@ -33,6 +33,31 @@ def read_csv(path):
 
 def prediction_key(row):
     return (row["seq"], int(row["group"]), int(row["stride"]), int(row["base"]))
+
+
+def assign_batch_ids(keys):
+    """每条路线按时间顺序划分不重叠的五段批次，编号从零开始。"""
+    by_seq = defaultdict(list)
+    for key in keys:
+        by_seq[key[0]].append(key)
+    batch_ids = {}
+    for seq, items in by_seq.items():
+        ordered = sorted(items, key=lambda key: (key[3], key[1], key[2]))
+        if len(ordered) % 5:
+            raise ValueError(f"{seq} 的片段数 {len(ordered)} 不是五段批次的整数倍")
+        for index, key in enumerate(ordered):
+            batch_ids[key] = index // 5
+    return batch_ids
+
+
+def ht_training_labels(signed):
+    """付费动作只在 H/T 间择优，允许放弃时才加入免费对照 A。"""
+    best_ht = "H" if signed["H"] >= signed["T"] else "T"
+    return {
+        "best_ht": best_ht,
+        "gain_best_ht": signed[best_ht],
+        "best_ht_or_A": best_ht if signed[best_ht] > 0 else "A",
+    }
 
 
 def load_predictions(predictions_dir):
@@ -123,7 +148,7 @@ def summarize(actions, baseline_check):
     summary["single_window_timing"] = {
         "n": len(ht), "mean_ms": float(np.mean([r["time_ms"] for r in ht])) if ht else None,
         "total_ms": float(sum(float(r["time_ms"]) for r in ht)),
-        "note": "仅八窗 VGGT 前向；缓存命中沿用首次实测值，不含离线枚举或选择耗时",
+        "note": "单窗 runner.predict 调用耗时，含图片预处理与结果传回 CPU；缓存命中沿用首次实测值，不含模型加载、离线枚举或选择耗时",
     }
     summary["target_dir_invalid_total"] = int(sum(int(r["target_dir_invalid"]) for r in actions))
     return summary
@@ -156,6 +181,7 @@ def check_against_paired(actions, paired_path):
 
 def evaluate(predictions_dir, boreas_root, paired_path, out_dir):
     predictions = load_predictions(predictions_dir)
+    batch_ids = assign_batch_ids(predictions)
     actions, edges, gains = [], [], []
     for key in sorted(predictions):
         seq, group, stride, base = key
@@ -180,7 +206,8 @@ def evaluate(predictions_dir, boreas_root, paired_path, out_dir):
             target = [diag[e] for e in target_edges]
             valid_dir = [r["dir_err_deg"] for r in target if r["dir_err_deg"] is not None]
             row = {
-                "seq": seq, "group": group, "stride": stride, "base": base, "date": seq,
+                "seq": seq, "group": group, "stride": stride, "base": base,
+                "batch_id": batch_ids[key], "date": seq,
                 "action": action, "status": record["status"], **metrics,
                 "target_dir_deg": float(np.mean(valid_dir)) if valid_dir else None,
                 "target_dir_first_deg": target[0]["dir_err_deg"] if target else None,
@@ -211,13 +238,15 @@ def evaluate(predictions_dir, boreas_root, paired_path, out_dir):
         best_action = max(ACTIONS[1:], key=lambda a: (signed[a], -ACTIONS.index(a)))
         best_gain = signed[best_action]
         gain_row = {
-            "seq": seq, "group": group, "stride": stride, "base": base, "date": seq,
+            "seq": seq, "group": group, "stride": stride, "base": base,
+            "batch_id": batch_ids[key], "date": seq,
             "baseline_rpe_trans": baseline["rpe_trans"],
             "risk_H": float(np.mean([clip_edge_rows["A"][e]["trans_err"] for e in (0, 1)])),
             "risk_T": float(np.mean([clip_edge_rows["A"][e]["trans_err"] for e in (9, 10)])),
             "best_action": best_action, "best_gain": best_gain,
             "best_action_with_A": best_action if best_gain > 0 else "A",
             "best_gain_with_A": max(0.0, best_gain),
+            **ht_training_labels(signed),
         }
         for action in ACTIONS[1:]:
             gain_row[f"gain_{action}"] = signed[action]
@@ -239,8 +268,16 @@ def evaluate(predictions_dir, boreas_root, paired_path, out_dir):
     atomic_csv(out / "edges.csv", edges)
     atomic_csv(out / "gains.csv", gains)
     feature_rows = read_csv(Path(predictions_dir) / "features.csv")
+    for row in feature_rows:
+        row["batch_id"] = batch_ids[prediction_key(row)]
     atomic_csv(out / "features.csv", feature_rows)
     summary = summarize(actions, baseline_check)
+    summary["n_batches"] = len({(r["seq"], r["batch_id"]) for r in gains})
+    summary["training_label_counts"] = {
+        field: {value: sum(r[field] == value for r in gains)
+                for value in sorted({r[field] for r in gains})}
+        for field in ("best_ht", "best_ht_or_A")
+    }
     run_summary_path = Path(predictions_dir) / "run_summary.json"
     if run_summary_path.is_file():
         with run_summary_path.open() as f:

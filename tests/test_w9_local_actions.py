@@ -1,4 +1,5 @@
 """W9 动作清单、锚定尺度与首尾边映射的合成回归测试。"""
+import csv
 import json
 import os
 import sys
@@ -10,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts.w9_action_manifest import ACTION_SPECS
+from scripts.w9_evaluate import assign_batch_ids, ht_training_labels
 from scripts.w9_local_actions import (
     ACTIONS, anchor_scale, build_b2_edges, build_chain, replace_action_edges,
 )
@@ -81,6 +83,40 @@ def test_rescale_controls_preserve_rotation_and_other_edges():
     print("test_rescale_controls_preserve_rotation_and_other_edges 通过")
 
 
+def test_training_labels_exclude_free_rescale_controls():
+    labels = ht_training_labels({"H": -1.0, "T": -2.0, "S-H": 3.0, "S-T": 2.0})
+    assert labels == {"best_ht": "H", "gain_best_ht": -1.0, "best_ht_or_A": "A"}
+    labels = ht_training_labels({"H": 1.0, "T": 1.0, "S-H": 3.0, "S-T": 2.0})
+    assert labels == {"best_ht": "H", "gain_best_ht": 1.0, "best_ht_or_A": "H"}
+    labels = ht_training_labels({"H": -1.0, "T": 2.0, "S-H": 3.0, "S-T": 4.0})
+    assert labels == {"best_ht": "T", "gain_best_ht": 2.0, "best_ht_or_A": "T"}
+    print("test_training_labels_exclude_free_rescale_controls 通过")
+
+
+def test_batch_ids_follow_time_order():
+    keys = [("seq", 0, 20, base) for base in (900, 0, 300, 1200, 600,
+                                              1800, 2100, 2400, 2700, 1500)]
+    batch_ids = assign_batch_ids(keys)
+    assert [batch_ids[("seq", 0, 20, base)] for base in range(0, 2701, 300)] == [0] * 5 + [1] * 5
+    print("test_batch_ids_follow_time_order 通过")
+
+
+def test_committed_training_labels():
+    path = ROOT / "report/w9_local_actions_review/gains.csv"
+    with path.open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 15
+    assert all(row["best_ht"] in ("H", "T") for row in rows)
+    assert all(row["best_ht_or_A"] in ("A", "H", "T") for row in rows)
+    assert sum(row["best_ht_or_A"] == "A" for row in rows) == 5
+    assert {row["batch_id"] for row in rows} == {"0"}
+    for row in rows:
+        best = "H" if float(row["gain_H"]) >= float(row["gain_T"]) else "T"
+        assert row["best_ht"] == best
+        assert float(row["gain_best_ht"]) == float(row[f"gain_{best}"])
+    print("test_committed_training_labels 通过")
+
+
 def test_committed_manifest_protocol():
     path = ROOT / "ReViT_W9_dev15_actions.json"
     rows = json.loads(path.read_text())
@@ -101,5 +137,8 @@ def test_committed_manifest_protocol():
 if __name__ == "__main__":
     test_scaled_action_recovers_half_and_original_chain()
     test_rescale_controls_preserve_rotation_and_other_edges()
+    test_training_labels_exclude_free_rescale_controls()
+    test_batch_ids_follow_time_order()
+    test_committed_training_labels()
     test_committed_manifest_protocol()
     print("\ntests/test_w9_local_actions.py 全部通过")

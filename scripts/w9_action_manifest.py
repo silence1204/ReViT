@@ -155,7 +155,8 @@ def main():
     if args.fetch and missing["all"]:
         from ReViT_prepare_holdout import download
         with ThreadPoolExecutor(max_workers=4) as pool:
-            for n, _ in enumerate(pool.map(download, missing["all"]), 1):
+            for n, _ in enumerate(pool.map(
+                    lambda key: download(key, root=args.boreas_root), missing["all"]), 1):
                 if n % 4 == 0 or n == len(missing["all"]):
                     print(f"已核查下载 {n}/{len(missing['all'])}", flush=True)
         for stage in ("pilot", "all"):

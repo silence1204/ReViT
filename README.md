@@ -200,19 +200,21 @@ PG0−B2 的误差均值差仅 −4.32×10⁻⁶，覆盖率均值差为 −1.99
 
 | 动作 | 平移 RPE (m) ↓ | 旋转 RPE (°) ↓ | ATE (m) ↓ | ATE P90 (m) | 目标边方向误差 (°) | 平移 RPE 损害率 |
 |---|---:|---:|---:|---:|---:|---:|
-| A 原 B2 | **0.526990** | 0.456578 | 0.752263 | 1.493443 | — | — |
+| A 原 B2 | 0.526990 | 0.456578 | 0.752263 | 1.493443 | — | — |
 | H 补首端 | 0.546199 | 0.447795 | 0.793832 | **1.456155** | 1.194 | 73.3% |
-| T 补尾端 | 0.518896 | **0.442663** | 0.742477 | 1.514719 | 1.331 | 60.0% |
+| T 补尾端 | **0.518896** | **0.442663** | 0.742477 | 1.514719 | 1.331 | 60.0% |
 | S-H 只重定标 | 0.533153 | 0.456578 | 0.758057 | 1.515502 | 1.232 | 53.3% |
 | S-T 只重定标 | 0.522461 | 0.456578 | **0.740613** | 1.491015 | 1.847 | 60.0% |
 
 H/T 共 30 个候选动作中 20 个为负收益。T 的平移 RPE 优于 S-T，但 ATE 略逊于 S-T；H 的平移 RPE 弱于 S-H。因此结果不支持“局部重推全面优于只重定标”，只用于检验固定预算下是否存在选择空间。
 
-每日期 K=3（三日期共增加 9 窗，相对原 45 窗为 20%）的整体回放如下。随机均值由每日期 80 种分配精确枚举得到；真值风险与真实收益仅为离线诊断，不是可部署方法。
+训练标签已与全动作诊断分开：`best_action` 仍保留 H/T/S-H/S-T 的全动作诊断，新增 `best_ht`、有符号的 `gain_best_ht` 和 `best_ht_or_A` 只在付费 H/T 间择优，允许放弃时才加入 A。15 段中 `best_ht_or_A` 为 A/H/T 的数量分别为 5/4/6，负收益不截断。每段新增 `batch_id`，同一路线按时间顺序每五段为一批；特征和收益按 `(seq, group, stride, base)` 连接，批次键只用于预算分组。
+
+每批 K=3（原三批共增加 9 窗，相对原 45 窗为 20%）的整体回放如下。随机均值由每批 80 种分配精确枚举得到；真值风险与真实收益仅为离线诊断，不是可部署方法。随机 P90 并列报告两种口径：先对 15 个逐段边际期望取 P90，以及每次先对完整 15 段分配取 P90、再对 80³ 种独立分配取期望。
 
 | 策略 | 平移 RPE (m) ↓ | P90 (m) | 获益段数 | 受损段数 |
 |---|---:|---:|---:|---:|
-| 随机精确期望 | 0.530325 | 1.030098 | 3.0（期望） | 6.0（期望） |
+| 随机精确期望 | 0.530325 | 1.030098（边际期望）/ 1.024754（分配期望） | 3.0（期望） | 6.0（期望） |
 | 均匀全 H / 全 T / 交替 | 0.532952 / 0.530459 / 0.538634 | — | — | — |
 | 低置信度 | 0.522511 | 0.965430 | 3 | 6 |
 | 几何风险 | **0.514447** | 0.955386 | 5 | 4 |
@@ -225,11 +227,24 @@ H/T 共 30 个候选动作中 20 个为负收益。T 的平移 RPE 优于 S-T，
 | 相对随机的空间 | 6.297 个百分点（以 A 为分母），超过 2 个百分点 |
 | 分日期理想值优于随机 | 3/3 日期 |
 | 去最大收益段敏感性 | 删除 12-18 g12 的 T（单段收益 0.210147 m）后，剩余 14 段 Oracle 为 0.473435 m、随机为 0.497446 m；Oracle 相对保留段 A 仍降 3.461% |
+| 几何规则对最大收益段的敏感性 | 固定原选择、不补位，剩余 14 段 A 为 0.490408 m、几何风险为 0.491979 m，反而增加 0.320%；原 9 次调用仅保留 8 次。这是敏感性分析，不是重分配预算后的公平比较 |
 | 可放弃版本 | K=3 时与恰好 K 的理想值相同，实际仍调用 9 窗 |
 
-这些开发集证据满足指南的扩样判据，下一步可以扩大动作数据集并训练首个收益预测器；本轮未训练网络，也不把该结果表述为独立测试或部署收益。30 窗累计实测前向耗时 60.31 s，单窗均值 2.010 s，不含模型加载、离线枚举与候选预计算。全量运行实际新推 24 窗并复用 pilot 6 窗。
+固定现有动作输出，进一步拆分选段与选侧；每批仍恰好执行 3 次，后三项使用真值，仅是离线诊断：
 
-产物：[W9 动作表](computer:///home/member/ljq2/report/w9_local_actions/actions.csv)、[逐边表](computer:///home/member/ljq2/report/w9_local_actions/edges.csv)、[收益表](computer:///home/member/ljq2/report/w9_local_actions/gains.csv)、[W10 预算表](computer:///home/member/ljq2/report/w10_budget_replay/budget.csv)、[敏感性表](computer:///home/member/ljq2/report/w10_budget_replay/sensitivity.csv)、[预算曲线](computer:///home/member/ljq2/report/w10_budget_replay/budget_curve.png)、[风险收益散点图](computer:///home/member/ljq2/report/w10_budget_replay/risk_gain_scatter.png)、[完整汇总与决策证据](computer:///home/member/ljq2/report/w10_budget_replay/summary.json)。
+| 选段规则 | 选侧规则 | 平移 RPE (m) ↓ | 相对 A |
+|---|---|---:|---:|
+| 几何风险 | 随机选侧的期望 | 0.527282 | +0.06% |
+| 几何风险 | 几何风险 | 0.514447 | −2.38% |
+| 几何风险 | 事后较好侧（真值） | 0.506221 | −3.94% |
+| 按几何指定侧的实际收益择优（真值） | 几何风险 | 0.499931 | −5.13% |
+| 事后按两侧较大收益择优（真值） | 事后较好侧（真值） | 0.497139 | −5.66% |
+
+同位置重定标对照保留几何规则的 9 个选段与选侧，只把 H/T 换成 S-H/S-T，平移 RPE 为 0.529384 m（相对 A 增加 0.45%），不新增窗口。当前数据更支持优先研究“哪些片段值得追加计算”，不能据此宣称已有稳定部署收益。
+
+这些开发集证据满足理想上限的扩样条件，但几何策略的收益对单个最大收益段敏感。下一步先冻结几何规则、低置信度对照和主指标，做分离批次复核，再决定是否训练；本轮未训练网络，也不把结果表述为独立测试或部署收益。30 窗累计单窗预测调用耗时 60.31 s，均值 2.010 s，计时包含图片预处理与结果传回 CPU，不含模型加载、离线枚举与候选预计算。全量运行实际新推 24 窗并复用 pilot 6 窗。预算回放的显存 0 表示纯 CPU 离线回放未测部署显存。
+
+原 b24ce19 报告保留在 `report/w9_local_actions/` 与 `report/w10_budget_replay/`。新复现产物：[W9 动作表](report/w9_local_actions_review/actions.csv)、[逐边表](report/w9_local_actions_review/edges.csv)、[训练标签与收益表](report/w9_local_actions_review/gains.csv)、[W10 逐批预算表](report/w10_budget_replay_review/budget.csv)、[选择表](report/w10_budget_replay_review/selections.csv)、[敏感性表](report/w10_budget_replay_review/sensitivity.csv)、[选段选侧与重定标消融](report/w10_budget_replay_review/policy_ablations.csv)、[失败样本](report/w10_budget_replay_review/failure_cases.csv)、[预算曲线](report/w10_budget_replay_review/budget_curve.png)、[风险收益散点图](report/w10_budget_replay_review/risk_gain_scatter.png)、[完整汇总与决策证据](report/w10_budget_replay_review/summary.json)。新旧 7 张表的共有字段逐项一致。
 
 ### 复现命令
 
@@ -260,8 +275,7 @@ python scripts/w7_cloud_manifests.py merge \
 python scripts/w7_cloud_prepare.py --manifest "$WORK/manifest_6dates.json" \
   --out-dir "$WORK/cloud_all" --groups 0 --strides 1,5,20 \
   --reuse-dir "$CLOUD_CACHE" \
-  --seqs boreas-2020-11-26-13-58 boreas-2020-12-01-13-26 boreas-2020-12-18-13-44 \
-         boreas-2021-01-15-12-17 boreas-2021-02-02-14-07 boreas-2021-03-02-13-38
+  --seqs "boreas-2020-11-26-13-58,boreas-2020-12-01-13-26,boreas-2020-12-18-13-44,boreas-2021-01-15-12-17,boreas-2021-02-02-14-07,boreas-2021-03-02-13-38"
 
 # 3) 按原日期划分拆回开发 27 窗、留出 27 窗
 python scripts/w7_cloud_manifests.py split --cloud-manifest "$WORK/cloud_all/cloud_manifest.json" \
@@ -287,19 +301,20 @@ python scripts/w9_tail_window.py --manifest "$DEV_CACHE/bgroup_manifest.json" \
 
 # W9：生成清单并只下载缺图，先跑 pilot，再复用缓存跑全量
 W9_EXP=/var/tmp/ljq2/experiments/w9_local_actions
-python scripts/w9_action_manifest.py --manifest "$DEV_CACHE/bgroup_manifest.json" --fetch
+python scripts/w9_action_manifest.py --manifest "$DEV_CACHE/bgroup_manifest.json" \
+  --boreas-root /var/tmp/ljq2/data/boreas --fetch
 python scripts/w9_local_actions.py --manifest "$DEV_CACHE/bgroup_manifest.json" \
   --cache-dir "$DEV_CACHE" --action-cache-dir "$W9_EXP/cache" \
   --out-dir "$W9_EXP/pilot" --stage pilot --device cuda:0
 python scripts/w9_local_actions.py --manifest "$DEV_CACHE/bgroup_manifest.json" \
   --cache-dir "$DEV_CACHE" --action-cache-dir "$W9_EXP/cache" \
   --out-dir "$W9_EXP/all" --stage all --device cuda:0
-python scripts/w9_evaluate.py --predictions-dir "$W9_EXP/all" --out-dir report/w9_local_actions
+python scripts/w9_evaluate.py --predictions-dir "$W9_EXP/all" --out-dir report/w9_local_actions_review
 
-# W10：纯 CPU，不读取 GT 文件；随机均值使用精确枚举
-python scripts/w10_budget_replay.py --actions report/w9_local_actions/actions.csv \
-  --features report/w9_local_actions/features.csv --gains report/w9_local_actions/gains.csv \
-  --out-dir report/w10_budget_replay
+# W10：纯 CPU，不读取 GT 文件；随机均值与两种 P90 均按五段批次计算
+python scripts/w10_budget_replay.py --actions report/w9_local_actions_review/actions.csv \
+  --features report/w9_local_actions_review/features.csv --gains report/w9_local_actions_review/gains.csv \
+  --out-dir report/w10_budget_replay_review
 ```
 
 `prepare` 需要 GPU，`eval` 与诊断只需 CPU。拆分后的两个清单与仓库内使用的一致：各 27 窗、9 段。
