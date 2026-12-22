@@ -1,0 +1,298 @@
+{
+  "task": "W10_cpu_non_learning_budget_replay",
+  "K_values": [
+    0,
+    1,
+    2,
+    3,
+    5
+  ],
+  "policies": [
+    "random",
+    "fixed_H",
+    "fixed_T",
+    "fixed_alternate",
+    "low_confidence",
+    "geometry_risk",
+    "gt_risk",
+    "oracle_gain"
+  ],
+  "n_dates": 3,
+  "n_batches": 6,
+  "n_clips": 30,
+  "segments_per_batch": 5,
+  "batch_key": "(seq, batch_id)；每条路线内按预先确定的时间顺序划分，仅用于预算分组",
+  "main_K": 3,
+  "timing": "offline_cpu_replay_cached_metrics_not_deployment",
+  "peak_gpu_mem_mb": 0.0,
+  "peak_gpu_mem_note": "0 表示纯 CPU 离线回放未测部署显存，不是部署时显存为零。",
+  "random_semantics": {
+    "enumeration_count_per_batch": {
+      "0": 1,
+      "1": 10,
+      "2": 40,
+      "3": 80,
+      "5": 32
+    },
+    "mean": "每批用 combinations+product 精确枚举；ALL 按片段数合并精确均值。",
+    "p90_marginal_expectation": "对逐段边际期望 RPE 直接取 P90；ALL 合并全部片段，不按批次平均 P90。",
+    "p90_assignment_expectation": "每次完整随机分配先计算全部片段 P90，再对分配取期望；不超过 1000000 种时精确枚举，否则用固定种子 20261223 抽样 100000 次，次数与方法逐行记录。",
+    "benefit_harmed": "以每段在每批被执行概率 K/5 及执行后 H/T 各半计算获益/受损期望计数。",
+    "sensitivity": "沿用原 K/5 边际概率和原边际期望，删除片段后不重枚举、不重新归一化。"
+  },
+  "sensitivity_semantics": {
+    "removed": {
+      "key": [
+        "boreas-2020-12-18-13-44",
+        12,
+        20,
+        8900
+      ],
+      "action": "H",
+      "gain": 0.6861191797917059,
+      "date": "boreas-2020-12-18-13-44"
+    },
+    "rule": "K=3 全局只去掉最大真实收益段；确定性策略复用原选择且空出不补位。",
+    "n_calls_retained": "确定性策略为原选择在保留段上的调用数；random 为原边际概率下的期望数。"
+  },
+  "S_controls_semantics": "S-H/S-T 不参与 H/T 预算回放，仅列全段应用的诊断对照。",
+  "S_controls": [
+    {
+      "date": "boreas-2020-11-26-13-58",
+      "action": "S-H",
+      "n_segments": 10,
+      "mean_rpe_trans": 0.2909225978349755,
+      "p90_rpe_trans": 0.45950540856528227,
+      "mean_gain": -0.007940578231715144,
+      "n_benefit": 3,
+      "n_harmed": 7
+    },
+    {
+      "date": "boreas-2020-11-26-13-58",
+      "action": "S-T",
+      "n_segments": 10,
+      "mean_rpe_trans": 0.2829358438492611,
+      "p90_rpe_trans": 0.4551195150538538,
+      "mean_gain": 4.617575399923218e-05,
+      "n_benefit": 5,
+      "n_harmed": 5
+    },
+    {
+      "date": "boreas-2020-12-01-13-26",
+      "action": "S-H",
+      "n_segments": 10,
+      "mean_rpe_trans": 0.47376333337219523,
+      "p90_rpe_trans": 0.7719897782974565,
+      "mean_gain": -0.017564956407236966,
+      "n_benefit": 4,
+      "n_harmed": 6
+    },
+    {
+      "date": "boreas-2020-12-01-13-26",
+      "action": "S-T",
+      "n_segments": 10,
+      "mean_rpe_trans": 0.44983713430122185,
+      "p90_rpe_trans": 0.7853129602345372,
+      "mean_gain": 0.00636124266373643,
+      "n_benefit": 5,
+      "n_harmed": 5
+    },
+    {
+      "date": "boreas-2020-12-18-13-44",
+      "action": "S-H",
+      "n_segments": 10,
+      "mean_rpe_trans": 1.0719218847611784,
+      "p90_rpe_trans": 1.9714216739828403,
+      "mean_gain": 0.047644686361158775,
+      "n_benefit": 4,
+      "n_harmed": 6
+    },
+    {
+      "date": "boreas-2020-12-18-13-44",
+      "action": "S-T",
+      "n_segments": 10,
+      "mean_rpe_trans": 1.147127940888441,
+      "p90_rpe_trans": 1.9614489763428808,
+      "mean_gain": -0.027561369766103738,
+      "n_benefit": 4,
+      "n_harmed": 6
+    },
+    {
+      "date": "ALL",
+      "action": "S-H",
+      "n_segments": 30,
+      "mean_rpe_trans": 0.6122026053227833,
+      "p90_rpe_trans": 1.320065602976485,
+      "mean_gain": 0.007379717240735554,
+      "n_benefit": 11,
+      "n_harmed": 19
+    },
+    {
+      "date": "ALL",
+      "action": "S-T",
+      "n_segments": 30,
+      "mean_rpe_trans": 0.6266336396796414,
+      "p90_rpe_trans": 1.3491650873244918,
+      "mean_gain": -0.007051317116122693,
+      "n_benefit": 14,
+      "n_harmed": 16
+    }
+  ],
+  "ablation_semantics": "每批恰好 K=3；随机侧为 H/T 各半的边际期望，真值消融仅作离线诊断；matched_rescale 复用几何选段与选侧但不新增窗口。",
+  "policy_ablations_ALL": [
+    {
+      "family": "selection_vs_side",
+      "strategy": "geometry_segments_random_side",
+      "date": "ALL",
+      "batch_id": "",
+      "K": 3,
+      "n_segments": 30,
+      "n_selected": 18,
+      "extra_windows": 18,
+      "mean_rpe_trans": 0.6152046248247043,
+      "p90_rpe_trans": 1.3484723450491818,
+      "relative_to_A_pct": -0.7065562685361626,
+      "uses_ground_truth": 0,
+      "selection_rule": "geometry_risk",
+      "side_rule": "random_side_expectation"
+    },
+    {
+      "family": "selection_vs_side",
+      "strategy": "geometry_segments_geometry_side",
+      "date": "ALL",
+      "batch_id": "",
+      "K": 3,
+      "n_segments": 30,
+      "n_selected": 18,
+      "extra_windows": 18,
+      "mean_rpe_trans": 0.6170535975308319,
+      "p90_rpe_trans": 1.3532319927943828,
+      "relative_to_A_pct": -0.4081338250943478,
+      "uses_ground_truth": 0,
+      "selection_rule": "geometry_risk",
+      "side_rule": "geometry_risk"
+    },
+    {
+      "family": "selection_vs_side",
+      "strategy": "geometry_segments_oracle_side",
+      "date": "ALL",
+      "batch_id": "",
+      "K": 3,
+      "n_segments": 30,
+      "n_selected": 18,
+      "extra_windows": 18,
+      "mean_rpe_trans": 0.5755441047164885,
+      "p90_rpe_trans": 1.3437126973039806,
+      "relative_to_A_pct": -7.107726647981549,
+      "uses_ground_truth": 1,
+      "selection_rule": "geometry_risk",
+      "side_rule": "oracle_side"
+    },
+    {
+      "family": "selection_vs_side",
+      "strategy": "oracle_segments_for_geometry_side",
+      "date": "ALL",
+      "batch_id": "",
+      "K": 3,
+      "n_segments": 30,
+      "n_selected": 18,
+      "extra_windows": 18,
+      "mean_rpe_trans": 0.5963840808277132,
+      "p90_rpe_trans": 1.2794092405757456,
+      "relative_to_A_pct": -3.744174243032461,
+      "uses_ground_truth": 1,
+      "selection_rule": "oracle_gain_for_geometry_side",
+      "side_rule": "geometry_risk"
+    },
+    {
+      "family": "selection_vs_side",
+      "strategy": "oracle_segments_oracle_side",
+      "date": "ALL",
+      "batch_id": "",
+      "K": 3,
+      "n_segments": 30,
+      "n_selected": 18,
+      "extra_windows": 18,
+      "mean_rpe_trans": 0.5462343553344334,
+      "p90_rpe_trans": 1.2291449246947739,
+      "relative_to_A_pct": -11.838292436363984,
+      "uses_ground_truth": 1,
+      "selection_rule": "oracle_gain",
+      "side_rule": "oracle_gain"
+    },
+    {
+      "family": "matched_rescale",
+      "strategy": "geometry_segments_matched_rescale",
+      "date": "ALL",
+      "batch_id": "",
+      "K": 3,
+      "n_segments": 30,
+      "n_selected": 18,
+      "extra_windows": 0,
+      "mean_rpe_trans": 0.6183562306223648,
+      "p90_rpe_trans": 1.3439090010713692,
+      "relative_to_A_pct": -0.1978900779610715,
+      "uses_ground_truth": 0,
+      "selection_rule": "geometry_risk",
+      "side_rule": "matched_S_rescale_only"
+    }
+  ],
+  "failure_summary": {
+    "n_harmful_H_T_actions": 33,
+    "n_clips_with_both_H_T_harmed": 10,
+    "n_geometry_executed_harmful": 9
+  },
+  "decision": {
+    "main_K": 3,
+    "baseline_rpe_trans": 0.6195823225635186,
+    "random_rpe_trans": 0.617461127079061,
+    "oracle_exact_rpe_trans": 0.5462343553344333,
+    "oracle_at_most_rpe_trans": 0.5460392957280862,
+    "oracle_exact_reduction_pct": 11.838292436363982,
+    "oracle_at_most_reduction_pct": 11.869774872070037,
+    "space_over_random_pct": 11.4959334943462,
+    "dates_oracle_better_than_random": [
+      "boreas-2020-11-26-13-58",
+      "boreas-2020-12-01-13-26",
+      "boreas-2020-12-18-13-44"
+    ],
+    "n_dates_oracle_better_than_random": 3,
+    "max_gain_removed": {
+      "seq": "boreas-2020-12-18-13-44",
+      "group": 12,
+      "action": "H",
+      "gain": 0.6861191797917059
+    },
+    "after_removal_baseline_rpe_trans": 0.6071234412968183,
+    "after_removal_oracle_exact_rpe_trans": 0.554905515880237,
+    "after_removal_random_rpe_trans": 0.6120226880469428,
+    "after_removal_oracle_reduction_pct": 8.600874528093268,
+    "after_removal_space_over_random_pct": 9.407835092761918,
+    "after_removal_oracle_better_than_random": true,
+    "mean_signed_gain": {
+      "H": -0.018392447642144046,
+      "T": 0.025463099257002988,
+      "S-H": 0.007379717240735554,
+      "S-T": -0.007051317116122693
+    },
+    "negative_H_T_actions": 33,
+    "negative_H_T_fraction": 0.55,
+    "H_not_better_than_S_H": true,
+    "T_not_better_than_S_T": false,
+    "best_deployable_policy": "fixed_T",
+    "best_deployable_rpe_trans": 0.5833660378659251,
+    "gt_risk_rpe_trans": 0.566126443850783,
+    "random_p90_marginal_expectation": 1.3163277774163478,
+    "random_p90_assignment_expectation": 1.2988941011553443,
+    "after_removal_geometry_rpe_trans": 0.604493526475629,
+    "after_removal_geometry_reduction_pct": 0.43317629369930594,
+    "best_ht_or_A_counts": {
+      "A": 10,
+      "H": 4,
+      "T": 16
+    },
+    "recommendation_code": "expand_frozen_rule_validation",
+    "recommendation_zh": "达到理想上限的扩样条件；先在分离批次上复核冻结规则，只有仍存在选择空间才训练收益预测器。",
+    "decision_scope": "仅 3 个开发日期、6 批、30 段的可行性判断，不是顶会录用门槛或盲测结论。"
+  }
+}

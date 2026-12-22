@@ -5,6 +5,6 @@
   "policy_extra_windows": 18,
   "baseline_unique_images": 360,
   "action_unique_images": 480,
-  "missing_baseline_images": 336,
-  "missing_action_images": 453
+  "missing_baseline_images": 0,
+  "missing_action_images": 0
 }

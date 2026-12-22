@@ -292,6 +292,25 @@ def test_committed_original_three_batches_reproduce():
             assert all(old_row[field] == new_row[field] for field in old_row), name
 
 
+def test_committed_w11_frozen_results():
+    root = os.path.join(ROOT, "report", "w11_frozen30_results")
+    clips = w10.load_inputs(*(os.path.join(root, name + ".csv")
+                              for name in ("actions", "features", "gains")))
+    assert len(clips) == 30
+    assert len(w10.group_clips_by_batch(clips)) == 6
+    rows, results = w10.evaluate_policy(clips, "geometry_risk", 3)
+    all_row = next(row for row in rows if row["date"] == "ALL")
+    assert all_row["actual_calls"] == 18
+    assert np.isclose(all_row["mean_rpe_trans"], 0.617053597530832)
+    assert len(results) == 6 and all(len(result["selection"]) == 3 for result in results.values())
+    with open(os.path.join(root, "summary.json")) as f:
+        summary = json.load(f)
+    assert np.isclose(summary["decision"]["oracle_exact_reduction_pct"], 11.838292436363982)
+    assert np.isclose(summary["decision"]["after_removal_oracle_reduction_pct"], 8.600874528093268)
+    assert summary["failure_summary"]["n_harmful_H_T_actions"] == 33
+    assert summary["failure_summary"]["n_geometry_executed_harmful"] == 9
+
+
 def test_end_to_end_outputs():
     with tempfile.TemporaryDirectory() as tmp:
         paths = _write_input_csvs(tmp, three_dates())

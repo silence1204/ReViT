@@ -140,6 +140,22 @@ def test_committed_expansion_preregistration():
     print("test_committed_expansion_preregistration 通过")
 
 
+def test_committed_expansion_results():
+    root = ROOT / "report/w11_frozen30_results"
+    with (root / "actions.csv").open(newline="") as f:
+        actions = list(csv.DictReader(f))
+    with (root / "gains.csv").open(newline="") as f:
+        gains = list(csv.DictReader(f))
+    summary = json.loads((root / "evaluation_summary.json").read_text())
+    assert len(actions) == 150 and len(gains) == 30
+    assert all(row["status"] == "ok" for row in actions)
+    assert {row["batch_id"] for row in gains} == {"1", "2"}
+    assert summary["n_batches"] == 6
+    assert summary["training_label_counts"]["best_ht_or_A"] == {"A": 10, "H": 4, "T": 16}
+    assert summary["inference_run"]["newly_inferred"] == 60
+    print("test_committed_expansion_results 通过")
+
+
 def test_committed_manifest_protocol():
     path = ROOT / "ReViT_W9_dev15_actions.json"
     rows = json.loads(path.read_text())
@@ -164,5 +180,6 @@ if __name__ == "__main__":
     test_batch_ids_follow_time_order()
     test_committed_training_labels()
     test_committed_expansion_preregistration()
+    test_committed_expansion_results()
     test_committed_manifest_protocol()
     print("\ntests/test_w9_local_actions.py 全部通过")
