@@ -1,0 +1,314 @@
+完成 boreas-2021-01-15-12-17__g0_s1; PG0 success=True
+完成 boreas-2021-01-15-12-17__g0_s5; PG0 success=True
+完成 boreas-2021-01-15-12-17__g0_s20; PG0 success=True
+完成 boreas-2021-02-02-14-07__g0_s1; PG0 success=True
+完成 boreas-2021-02-02-14-07__g0_s5; PG0 success=True
+完成 boreas-2021-02-02-14-07__g0_s20; PG0 success=True
+完成 boreas-2021-03-02-13-38__g0_s1; PG0 success=True
+完成 boreas-2021-03-02-13-38__g0_s5; PG0 success=True
+完成 boreas-2021-03-02-13-38__g0_s20; PG0 success=True
+{
+  "methods": {
+    "B0_fixed": {
+      "all": {
+        "n_clips": 9,
+        "depth_rel_error": {
+          "mean": 0.12669632329807123,
+          "median": 0.12631775014726251,
+          "p90": 0.16138305094391853,
+          "n": 9
+        },
+        "reprojection_coverage": {
+          "mean": 0.7157744554057918,
+          "median": 0.6892235613433771,
+          "p90": 0.863897672883848,
+          "n": 9
+        },
+        "common_valid_ratio": {
+          "mean": 0.7149918037014812,
+          "median": 0.689116401097968,
+          "p90": 0.8632779631627558,
+          "n": 9
+        },
+        "n_valid_clips": 9
+      },
+      "forward": {
+        "n_clips": 9,
+        "depth_rel_error": {
+          "mean": 0.11864443259382898,
+          "median": 0.1033108800096466,
+          "p90": 0.16173784621934548,
+          "n": 9
+        },
+        "reprojection_coverage": {
+          "mean": 0.4428611686676203,
+          "median": 0.3829268253231387,
+          "p90": 0.727795345767696,
+          "n": 9
+        },
+        "common_valid_ratio": {
+          "mean": 0.44140567642871786,
+          "median": 0.38241933057601263,
+          "p90": 0.7265559263255116,
+          "n": 9
+        },
+        "n_valid_clips": 9
+      },
+      "reverse": {
+        "n_clips": 9,
+        "depth_rel_error": {
+          "mean": 0.13474821400231357,
+          "median": 0.14565514384957118,
+          "p90": 0.16327276179600606,
+          "n": 9
+        },
+        "reprojection_coverage": {
+          "mean": 0.9886877421439634,
+          "median": 0.9923232826458633,
+          "p90": 1.0,
+          "n": 9
+        },
+        "common_valid_ratio": {
+          "mean": 0.9885779309742444,
+          "median": 0.9923232826458633,
+          "p90": 1.0,
+          "n": 9
+        },
+        "n_valid_clips": 9
+      }
+    },
+    "B2_equal": {
+      "all": {
+        "n_clips": 9,
+        "depth_rel_error": {
+          "mean": 0.12648781957815028,
+          "median": 0.12604152337948868,
+          "p90": 0.16045442474107544,
+          "n": 9
+        },
+        "reprojection_coverage": {
+          "mean": 0.7156815157967232,
+          "median": 0.689489440065477,
+          "p90": 0.863625930676622,
+          "n": 9
+        },
+        "common_valid_ratio": {
+          "mean": 0.7149918037014812,
+          "median": 0.689116401097968,
+          "p90": 0.8632779631627558,
+          "n": 9
+        },
+        "n_valid_clips": 9
+      },
+      "forward": {
+        "n_clips": 9,
+        "depth_rel_error": {
+          "mean": 0.11860970068968817,
+          "median": 0.10337772837566411,
+          "p90": 0.16116071228545234,
+          "n": 9
+        },
+        "reprojection_coverage": {
+          "mean": 0.44252755658285614,
+          "median": 0.38330168399292824,
+          "p90": 0.7272518613532438,
+          "n": 9
+        },
+        "common_valid_ratio": {
+          "mean": 0.44140567642871786,
+          "median": 0.38241933057601263,
+          "p90": 0.7265559263255116,
+          "n": 9
+        },
+        "n_valid_clips": 9
+      },
+      "reverse": {
+        "n_clips": 9,
+        "depth_rel_error": {
+          "mean": 0.1343659384666124,
+          "median": 0.14570060990256675,
+          "p90": 0.16333428391035543,
+          "n": 9
+        },
+        "reprojection_coverage": {
+          "mean": 0.9888354750105902,
+          "median": 0.9925756146954303,
+          "p90": 1.0,
+          "n": 9
+        },
+        "common_valid_ratio": {
+          "mean": 0.9885779309742444,
+          "median": 0.9923232826458633,
+          "p90": 1.0,
+          "n": 9
+        },
+        "n_valid_clips": 9
+      }
+    },
+    "PG0": {
+      "all": {
+        "n_clips": 9,
+        "depth_rel_error": {
+          "mean": 0.12647874067244844,
+          "median": 0.12597697087921927,
+          "p90": 0.16030681960008517,
+          "n": 9
+        },
+        "reprojection_coverage": {
+          "mean": 0.7155182368316009,
+          "median": 0.6895697091549626,
+          "p90": 0.8634971766308172,
+          "n": 9
+        },
+        "common_valid_ratio": {
+          "mean": 0.7149918037014812,
+          "median": 0.689116401097968,
+          "p90": 0.8632779631627558,
+          "n": 9
+        },
+        "n_valid_clips": 9
+      },
+      "forward": {
+        "n_clips": 9,
+        "depth_rel_error": {
+          "mean": 0.11865163377349397,
+          "median": 0.10329843189971756,
+          "p90": 0.1608745563299957,
+          "n": 9
+        },
+        "reprojection_coverage": {
+          "mean": 0.44224808625730283,
+          "median": 0.38339994791607696,
+          "p90": 0.7269943532616343,
+          "n": 9
+        },
+        "common_valid_ratio": {
+          "mean": 0.44140567642871786,
+          "median": 0.38241933057601263,
+          "p90": 0.7265559263255116,
+          "n": 9
+        },
+        "n_valid_clips": 9
+      },
+      "reverse": {
+        "n_clips": 9,
+        "depth_rel_error": {
+          "mean": 0.13430584757140288,
+          "median": 0.1457252347506991,
+          "p90": 0.16278646650784812,
+          "n": 9
+        },
+        "reprojection_coverage": {
+          "mean": 0.9887883874058991,
+          "median": 0.9925384118932505,
+          "p90": 1.0,
+          "n": 9
+        },
+        "common_valid_ratio": {
+          "mean": 0.9885779309742444,
+          "median": 0.9923232826458633,
+          "p90": 1.0,
+          "n": 9
+        },
+        "n_valid_clips": 9
+      }
+    }
+  },
+  "comparisons": {
+    "PG0_minus_B2": {
+      "all": {
+        "depth_rel_error_mean": {
+          "n": 9,
+          "mean": -9.07890570185489e-06,
+          "median": 9.359769137060048e-06
+        },
+        "reprojection_coverage_mean": {
+          "n": 9,
+          "mean": -0.00016327896512233518,
+          "median": -0.00011322591967766193
+        }
+      },
+      "forward": {
+        "depth_rel_error_mean": {
+          "n": 9,
+          "mean": 4.1933083805800434e-05,
+          "median": 3.409527611167307e-05
+        },
+        "reprojection_coverage_mean": {
+          "n": 9,
+          "mean": -0.0002794703255532657,
+          "median": -0.0002701246940878116
+        }
+      },
+      "reverse": {
+        "depth_rel_error_mean": {
+          "n": 9,
+          "mean": -6.0090895209528715e-05,
+          "median": -5.7972689448071435e-05
+        },
+        "reprojection_coverage_mean": {
+          "n": 9,
+          "mean": -4.7087604691273574e-05,
+          "median": 0.0
+        }
+      }
+    },
+    "B2_minus_B0": {
+      "all": {
+        "depth_rel_error_mean": {
+          "n": 9,
+          "mean": -0.0002085037199209596,
+          "median": -2.3020685403232766e-05
+        },
+        "reprojection_coverage_mean": {
+          "n": 9,
+          "mean": -9.293960906864296e-05,
+          "median": -0.00026264369582340574
+        }
+      },
+      "forward": {
+        "depth_rel_error_mean": {
+          "n": 9,
+          "mean": -3.4731904140817035e-05,
+          "median": -1.3796815262631656e-05
+        },
+        "reprojection_coverage_mean": {
+          "n": 9,
+          "mean": -0.000333612084764168,
+          "median": -0.0005252873916469225
+        }
+      },
+      "reverse": {
+        "depth_rel_error_mean": {
+          "n": 9,
+          "mean": -0.0003822755357011268,
+          "median": -1.8437492635053898e-05
+        },
+        "reprojection_coverage_mean": {
+          "n": 9,
+          "mean": 0.0001477328666268497,
+          "median": 3.6394045610510517e-06
+        }
+      }
+    }
+  },
+  "typical": [
+    "boreas-2021-02-02-14-07",
+    0,
+    1,
+    1000
+  ],
+  "absolute_worst": [
+    "boreas-2021-02-02-14-07",
+    0,
+    20,
+    1000
+  ],
+  "relative_worst": [
+    "boreas-2021-01-15-12-17",
+    0,
+    20,
+    1000
+  ]
+}
+输出: /var/tmp/ljq2/experiments/cloud_hold9_XKjg8X

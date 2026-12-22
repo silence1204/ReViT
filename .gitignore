@@ -19,3 +19,5 @@ venv/
 *.png
 !report/figures/*.png
 !report/cloud/*.png
+!report/cloud_*/*.png
+!report/diagnosis/*.png

@@ -96,12 +96,55 @@ ljq2/
 
 PG0−B2 的误差均值差仅 −4.32×10⁻⁶，覆盖率均值差为 −1.99×10⁻⁶，不构成明确点云收益。6 段共 132 个双向帧对，无共同有效像素不足 32 的帧对。结果表、同视角图和示例 PLY 见 `report/cloud/`。这些指标只表示同源预测的跨视图一致性，**不代表绝对三维精度**；动态物体、遮挡和低重叠仍是失败条件。
 
+### 评价修正与扩样（2026-12-22 第二轮）
+
+**评价修正**：最近邻采样改为像素中心范围 `u >= -0.5`、`u < width - 0.5`，索引统一用 `floor(u + 0.5)`；目标端采样改为读取目标帧 `valid_mask`，不再只看深度。合成验收：32×32 恒等投影由 900 个共同像素变为 1024 个、误差为 0；源端全有效而目标端置信度全部低于阈值时共同像素为 0、覆盖率为 0、误差为空；单位深度平面上 PG0 相对 z 位移 0.1 的相对误差仍为 0.090909。
+
+旧 18 窗回归（`report/cloud_fixed/`，逐段对照见 `fixed_vs_previous.csv`）：
+
+| 方法 | 误差 修正前 | 误差 修正后 | 覆盖率 修正前 | 覆盖率 修正后 |
+|---|---:|---:|---:|---:|
+| B0 | 0.110826569 | 0.110892408 | 0.664825 | 0.665382 |
+| B2 | 0.110699946 | 0.110767088 | 0.664753 | 0.665305 |
+| PG0 | 0.110695622 | 0.110762911 | 0.664751 | 0.665307 |
+
+修正只让边缘像素重新计入，平均误差上升约 6.6×10⁻⁵，覆盖率的微小上升与该解释一致。
+
+**覆盖率必须拆方向**。旧 6 段的 B2 前向（i < j）覆盖率为 stride 5 `0.5190`、stride 20 `0.1608`，反向分别为 `0.9954`、`0.9861`。前向投影落在图内并不等于目标视角可见，因此逐段表同时给出前向/反向的覆盖率、共同有效像素占比与无重叠计数。
+
+**扩样**：复用旧 18 窗并新推 36 窗（共 54 窗、18 段），覆盖开发与留出各三个日期、`group 0`、stride 1/5/20。
+
+| 子集 | 段数 | B0 误差 | B2 误差 | PG0 误差 | B2−B0 | PG0−B2 |
+|---|---:|---:|---:|---:|---:|---:|
+| 开发 9 段 | 9 | 0.10281706 | 0.10272715 | 0.10275575 | −0.00008991 | +0.00002860 |
+| 留出 9 段 | 9 | 0.12669632 | 0.12648782 | 0.12647874 | −0.00020850 | −0.00000908 |
+
+前向/反向覆盖率（B2）：
+
+| 子集 | stride 1 | stride 5 | stride 20 |
+|---|---|---|---|
+| 开发 9 段 前向 / 反向 | 0.8243 / 0.9982 | 0.5190 / 0.9954 | 0.1608 / 0.9861 |
+| 留出 9 段 前向 / 反向 | 0.7268 / 1.0000 | 0.3938 / 0.9920 | 0.2070 / 0.9745 |
+
+差异仍在 10⁻⁵ 量级，且前向、反向方向符号不一致（开发集前向 `+0.00006518`、反向 `−0.00024500`）。**本轮结论是同源预测内部一致性大体持平，不支持宣称点云或绝对几何质量提高。**
+
+**GT 位姿离线诊断**：用同一深度与 K，仅把相对位姿换成 GT（平移统一用该段 B2 Sim(3) 尺度换到米制），GT 的深度相对误差反而比 B2 高：开发 9 段平均 `+0.007898`、留出 9 段平均 `+0.009987`。说明该指标反映的是同源预测深度与预测位姿的自洽性，GT 位姿并非严格上界。
+
+### 难例逐边诊断
+
+三个片段（`report/diagnosis/`）的 ATE 与正式结果一致：02-02 g8 s20 B2 `2.6532` m、02-02 g16 s20 B2 `14.9516` m（B0 `11.9399` m）、03-02 g16 s20 B2 `3.2292` m。
+
+- 02-02 g16：4 条单来源边（offset 4）平移误差合计 `60.49` m，7 条多来源边旋转误差合计 `40.87°`、平移合计 `26.83` m；最大的单边误差是 `6000→6020` 的 `32.15` m。多窗口在该段共同失效，不是单独的融合权重问题。
+- 离线替换（只改 7 条多来源边）：02-02 g8 由 `2.6532` 变为换 B0 旋转 `4.5901`、换 B0 平移 `3.7459`，均变差；02-02 g16 由 `14.9516` 变为 `13.7754` / `13.3307`，略好但仍差于全 B0 的 `11.9399`；03-02 g16 由 `3.2292` 变为 `3.0358` / `3.4382`，方向不一致。
+- 因此**不根据单个留出案例改融合策略**；若要调整，需标注为探索性方案并用新日期验证。
+
 ### 复现命令
 
 ```bash
 DEV_CACHE=/var/tmp/ljq2/experiments/triple_m6dPtt
 HOLD_CACHE=/var/tmp/ljq2/experiments/holdout_bOlWlj
 CLOUD_CACHE=/var/tmp/ljq2/experiments/cloud18_vH0El0
+CLOUD_ALL=/var/tmp/ljq2/experiments/cloud_all_4vTKzn
 
 python scripts/w6_pose_graph.py --manifest "$DEV_CACHE/bgroup_manifest.json" \
   --cache-dir "$DEV_CACHE" --out-dir report/pg/dev --solver trf --max-nfev 100 --tol 1e-6
@@ -111,9 +154,23 @@ python scripts/w6_pose_graph.py --manifest "$HOLD_CACHE/bgroup_manifest.json" \
 python ReViT_pg_report.py --dev report/pg/dev --holdout report/pg/holdout \
   --out report/pg/pg_paired.csv
 
-# 大体积 18 窗缓存已在服务器时可跳过 prepare；此步骤需要 GPU，其余 w7 评价不需要。
-python scripts/w7_cloud_prepare.py --manifest "$DEV_CACHE/bgroup_manifest.json" --out-dir "$CLOUD_CACHE"
+# 逐边诊断（CPU，只读留出缓存）
+python scripts/w8_edge_diagnosis.py --manifest "$HOLD_CACHE/bgroup_manifest.json" \
+  --cache-dir "$HOLD_CACHE" --out-dir report/diagnosis
+
+# 点云：prepare 需要 GPU，可复用已有窗口；eval 只需 CPU
+python scripts/w7_cloud_prepare.py --manifest /var/tmp/ljq2/experiments/cloud_manifest_6dates.json \
+  --out-dir "$CLOUD_ALL" --seqs "boreas-2020-11-26-13-58,boreas-2020-12-01-13-26,boreas-2020-12-18-13-44,boreas-2021-01-15-12-17,boreas-2021-02-02-14-07,boreas-2021-03-02-13-38" \
+  --groups 0 --strides 1,5,20 --reuse-dir "$CLOUD_CACHE"
 python scripts/w7_cloud_eval.py --cloud-manifest "$CLOUD_CACHE/cloud_manifest.json" \
   --noise-scales report/pg/dev/pose_graph_summary.json --out-dir report/cloud \
   --solver trf --max-nfev 100 --tol 1e-6
+python scripts/w7_cloud_eval.py --cloud-manifest /var/tmp/ljq2/experiments/cloud_manifest_dev9.json \
+  --noise-scales report/pg/dev/pose_graph_summary.json --out-dir report/cloud_dev9 \
+  --solver trf --max-nfev 100 --tol 1e-6 --gt-diagnostic
+python scripts/w7_cloud_eval.py --cloud-manifest /var/tmp/ljq2/experiments/cloud_manifest_holdout9.json \
+  --noise-scales report/pg/dev/pose_graph_summary.json --out-dir report/cloud_holdout9 \
+  --solver trf --max-nfev 100 --tol 1e-6 --gt-diagnostic
 ```
+
+`cloud_manifest_dev9.json` 与 `cloud_manifest_holdout9.json` 由 `cloud_all` 清单按日期过滤得到，各 27 窗、9 段。
