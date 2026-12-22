@@ -25,7 +25,6 @@ SLUG = {"B0_fixed": "B0", "B2_equal": "B2"}
 REPLACEMENTS = (("B2_rot_B0", "B0_fixed", "B2_equal"),
                 ("B2_trans_B0", "B2_equal", "B0_fixed"))
 ROT_DIVERGE_DEG = 2.0
-POS_DIVERGE_M = 1.0
 
 
 def pick_case(clips, seq, group, stride):
@@ -66,7 +65,11 @@ def replacement_edge(edge_map, edge, rot_method, trans_method):
 
 
 def divergence_points(nodes, step_rot, step_trans, rot_curve, pos_curve):
-    """按步进边定位明显偏离；累积曲线另报终值。锚点残差不算偏离。"""
+    """按步进边定位明显偏离。
+
+    位置残差为整段轨迹 Sim(3) 对齐后的逐帧偏差，旋转残差使用同一对齐的全局旋转；
+    阈值只作用于单步旋转误差，不把整段对齐残差当作偏离。
+    """
     step_rot = np.asarray(step_rot, dtype=np.float64)
     step_trans = np.asarray(step_trans, dtype=np.float64)
     worst_rot = int(np.argmax(step_rot))
@@ -83,9 +86,10 @@ def divergence_points(nodes, step_rot, step_trans, rot_curve, pos_curve):
             {"edge_index": over[0],
              "frames": [int(nodes[over[0]]), int(nodes[over[0] + 1])],
              "rot_err_deg": float(step_rot[over[0]])} if over else None),
-        "threshold_deg": ROT_DIVERGE_DEG,
-        "final_cumulative_rotation_deg": float(rot_curve[-1]),
-        "final_cumulative_position_m": float(pos_curve[-1]),
+        "step_rotation_threshold_deg": ROT_DIVERGE_DEG,
+        "final_position_residual_m": float(pos_curve[-1]),
+        "final_rotation_residual_deg": float(rot_curve[-1]),
+        "rule": "阈值仅指单步旋转 > 2°；位置与旋转残差均为整段 Sim(3) 对齐后的逐帧量",
     }
 
 
@@ -205,10 +209,16 @@ def diagnose(clips, key):
         "n_edges": len(edges), "n_multi_source_edges": len(multi),
         "multi_source_edges": [list(edge) for edge in multi],
         "single_source_edges": [list(edge) for edge in single],
+        "single_source_detail": [{"frames": [int(edge[0]), int(edge[1])],
+                                  "offsets": sorted(c["offset"] for c in edge_map[edge])}
+                                 for edge in single],
+        "aligned_xy_m": {method: aligned_cache[method][0][:, :2].tolist()
+                         for method in METHODS},
+        "gt_xy_m": gt[:, :2].tolist(),
         "edge_error_share": share,
         "b2_sim3_scale": s, "b2_step_unit_m": float(graph["trans_norm"]) * s,
         "metrics": metrics, "replacements": replacements,
-        "first_divergence": {method: divergence_points(
+        "divergence": {method: divergence_points(
             nodes, curves[method]["step_rotation"], curves[method]["step_translation"],
             curves[method]["rotation"], curves[method]["position"]) for method in METHODS},
         "curves": curves,
@@ -236,9 +246,9 @@ def plot_clip(path, summary):
                      label=SLUG[method], color=colors[method])
         axes[2].plot(range(12), curves[method]["position"], "o-",
                      label=SLUG[method], color=colors[method])
-    axes[0].set_ylabel("edge rotation error vs GT (deg)")
+    axes[0].set_ylabel("edge rotation error vs GT (deg)\n(rotation compared after global alignment)")
     axes[1].set_ylabel("edge translation error (m)")
-    axes[2].set_ylabel("cumulative position deviation (m)")
+    axes[2].set_ylabel("per-frame position residual after\nsegment Sim(3) alignment (m)")
     axes[2].set_xlabel("node index (0-11)")
     axes[0].set_xticks(range(11))
     axes[0].set_xticklabels(rows_edges, rotation=45, ha="right", fontsize=8)
@@ -248,7 +258,7 @@ def plot_clip(path, summary):
     for axis in axes:
         axis.grid(alpha=0.3)
         axis.legend()
-    divergence = summary["first_divergence"].get("B2_equal")
+    divergence = summary["divergence"].get("B2_equal")
     if divergence:
         worst = divergence["max_step_rotation"]["edge_index"]
         axes[0].annotate(f"B2 max step rotation at {worst}\n"
@@ -256,15 +266,60 @@ def plot_clip(path, summary):
                          xy=(worst, divergence["max_step_rotation"]["rot_err_deg"]),
                          xytext=(worst + 0.2, divergence["max_step_rotation"]["rot_err_deg"]),
                          fontsize=8, color="darkred")
-        axes[2].annotate(f"final B2 position dev "
-                         f"{divergence['final_cumulative_position_m']:.2f} m",
-                         xy=(11, divergence["final_cumulative_position_m"]),
-                         xytext=(8.4, divergence["final_cumulative_position_m"] * 0.75),
+        axes[2].annotate(f"final B2 position residual "
+                         f"{divergence['final_position_residual_m']:.2f} m",
+                         xy=(11, divergence["final_position_residual_m"]),
+                         xytext=(8.4, divergence["final_position_residual_m"] * 0.75),
                          fontsize=8)
     axis_title = (f"{summary['seq']} group {summary['group']} stride {summary['stride']}; "
                   f"GT route {summary['gt_route_m']:.1f} m, GT rotation sum "
                   f"{summary['gt_rot_sum_deg']:.1f}°, B2 ATE {summary['metrics']['B2_equal']['ate']:.2f} m")
     fig.suptitle(axis_title)
+    fig.tight_layout()
+    fig.savefig(path, dpi=180)
+    plt.close(fig)
+
+
+def plot_trajectory(path, summary):
+    """整段 Sim(3) 对齐后的俯视轨迹 + 逐帧位置残差，同尺度对比 B0/B2。"""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    gt = np.asarray(summary["gt_xy_m"])
+    curves = summary["curves"]
+    colors = {"B0_fixed": "#1f77b4", "B2_equal": "#d62728"}
+    fig, (left, right) = plt.subplots(1, 2, figsize=(15, 6.5))
+    handles = []
+    line = left.plot(gt[:, 0], gt[:, 1], "k--", linewidth=2, label="GT")[0]
+    handles.append(line)
+    for method in METHODS:
+        xy = np.asarray(summary["aligned_xy_m"][method])
+        line = left.plot(xy[:, 0], xy[:, 1], "-o", markersize=3, linewidth=1.5,
+                         color=colors[method],
+                         label=f"{SLUG[method]} (ATE "
+                               f"{summary['metrics'][method]['ate']:.2f} m)")[0]
+        handles.append(line)
+    start = left.scatter(gt[0, 0], gt[0, 1], marker="s", s=70, c="green", zorder=5,
+                         label="start")
+    left.set_aspect("equal", adjustable="datalim")
+    left.grid(alpha=0.3)
+    left.legend(handles=handles + [start], fontsize=9)
+    left.set_xlabel("East (m, after segment Sim(3) alignment)")
+    left.set_ylabel("North (m)")
+    left.set_title("aligned trajectory (top view)")
+
+    for method in METHODS:
+        right.plot(range(12), curves[method]["position"], "-o", markersize=4,
+                   color=colors[method], label=SLUG[method])
+    right.set_xlabel("node index (0-11)")
+    right.set_ylabel("per-frame position residual after\nsegment Sim(3) alignment (m)")
+    right.grid(alpha=0.3)
+    right.legend(fontsize=9)
+    right.set_title("position residual growth")
+
+    fig.suptitle(f"{summary['seq']} group {summary['group']} stride {summary['stride']}; "
+                 f"GT route {summary['gt_route_m']:.1f} m")
     fig.tight_layout()
     fig.savefig(path, dpi=180)
     plt.close(fig)
@@ -288,6 +343,7 @@ def main():
         summaries.append(summary)
         name = f"{key[0]}__g{key[1]}_s{key[2]}"
         plot_clip(os.path.join(args.out_dir, f"diagnosis_{name}.png"), summary)
+        plot_trajectory(os.path.join(args.out_dir, f"trajectory_{name}.png"), summary)
         print(f"完成 {name}: B2 ATE {summary['metrics']['B2_equal']['ate']:.4f}, "
               f"B0 ATE {summary['metrics']['B0_fixed']['ate']:.4f}, "
               f"多来源边 {summary['n_multi_source_edges']}", flush=True)
