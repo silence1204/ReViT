@@ -60,9 +60,10 @@ def expand_bgroup(src_windows, seq_dir=SEQ_DIR, offsets=(0, 1), protocol="double
     for w in src_windows:
         if w["group"] not in TARGET_GROUPS or w["stride"] not in TARGET_STRIDES:
             continue
-        key = (w["seq"], int(w["group"]), int(w["stride"]))
+        base_idx = int(w["frame_idxs"][0])
+        key = (w["seq"], int(w["group"]), int(w["stride"]), base_idx)
         if key not in bases:
-            bases[key] = int(w["frame_idxs"][0])
+            bases[key] = base_idx
 
     timelines = {seq: load_camera_timestamps(seq, seq_dir)
                  for seq in sorted({key[0] for key in bases})}
@@ -70,7 +71,7 @@ def expand_bgroup(src_windows, seq_dir=SEQ_DIR, offsets=(0, 1), protocol="double
     windows = []
     clips = []
 
-    for (seq, group, stride), base_idx in sorted(bases.items()):
+    for seq, group, stride, base_idx in sorted(bases):
         timeline = timelines[seq]
         clip_windows = []
         for offset in offsets:

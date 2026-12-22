@@ -182,6 +182,13 @@ def check_against_paired(actions, paired_path):
 def evaluate(predictions_dir, boreas_root, paired_path, out_dir):
     predictions = load_predictions(predictions_dir)
     batch_ids = assign_batch_ids(predictions)
+    for key, records in predictions.items():
+        explicit = {int(r["batch_id"]) for r in records.values()
+                    if r.get("batch_id") not in (None, "")}
+        if len(explicit) > 1:
+            raise ValueError(f"预测索引的同段 batch_id 不一致：{key} {sorted(explicit)}")
+        if explicit:
+            batch_ids[key] = explicit.pop()
     actions, edges, gains = [], [], []
     for key in sorted(predictions):
         seq, group, stride, base = key

@@ -246,6 +246,14 @@ H/T 共 30 个候选动作中 20 个为负收益。T 的平移 RPE 优于 S-T，
 
 原 b24ce19 报告保留在 `report/w9_local_actions/` 与 `report/w10_budget_replay/`。新复现产物：[W9 动作表](report/w9_local_actions_review/actions.csv)、[逐边表](report/w9_local_actions_review/edges.csv)、[训练标签与收益表](report/w9_local_actions_review/gains.csv)、[W10 逐批预算表](report/w10_budget_replay_review/budget.csv)、[选择表](report/w10_budget_replay_review/selections.csv)、[敏感性表](report/w10_budget_replay_review/sensitivity.csv)、[选段选侧与重定标消融](report/w10_budget_replay_review/policy_ablations.csv)、[失败样本](report/w10_budget_replay_review/failure_cases.csv)、[预算曲线](report/w10_budget_replay_review/budget_curve.png)、[风险收益散点图](report/w10_budget_replay_review/risk_gain_scatter.png)、[完整汇总与决策证据](report/w10_budget_replay_review/summary.json)。新旧 7 张表的共有字段逐项一致。
 
+### W11 冻结扩样预登记（2026-12-23）
+
+本地没有未使用的新采集路线，因此下一批不使用旧留出集，而在三条原开发路线上选取旧片段之后的分离时段。每条路线固定 `base=6500+300*i (i=0..9)`，组成两个五段批次，`batch_id=1/2`；所有片段 stride 20，片段内部及新旧片段之间的时间轴均不重叠。选择只使用帧号和 GPSTime，未读取新片段位姿、预测或收益。
+
+协议在任何新推理前冻结几何风险、初始低置信度和随机对照，主指标为 30 段平移 RPE 均值，并预登记逐批输赢、双 P90、去最大收益段、选段选侧、同位置重定标和失败样本分析。计划需要 90 个基线窗、60 个候选窗，共 150 窗；真实几何策略只新增 18 窗。当前基线缺图 336 张、候选缺图 453 张，尚未下载、推理或计算新收益。最终测试仍须另留未查看路线。
+
+冻结产物：[30 段清单](report/w11_frozen30/clips.json)、[基线源窗口](report/w11_frozen30/source_windows.json)、[60 个候选动作](report/w11_frozen30/actions.json)、[规则与代码哈希](report/w11_frozen30/preregistration.json)、[数据可用性](report/w11_frozen30/availability.json)。
+
 ### 复现命令
 
 ```bash
@@ -315,6 +323,24 @@ python scripts/w9_evaluate.py --predictions-dir "$W9_EXP/all" --out-dir report/w
 python scripts/w10_budget_replay.py --actions report/w9_local_actions_review/actions.csv \
   --features report/w9_local_actions_review/features.csv --gains report/w9_local_actions_review/gains.csv \
   --out-dir report/w10_budget_replay_review
+
+# W11：先提交冻结协议；随后下载缺图，GPU 空闲时才运行两条推理命令
+W11_EXP=/var/tmp/ljq2/experiments/w11_frozen30
+python scripts/w11_expansion_manifest.py --boreas-root /var/tmp/ljq2/data/boreas --fetch
+python scripts/w2_bgroup_manifest.py --protocol triple \
+  --src-manifest report/w11_frozen30/source_windows.json \
+  --seq-dir /var/tmp/ljq2/data/boreas --out-dir "$W11_EXP"
+python scripts/w1_multi_seq_eval.py --manifest "$W11_EXP/bgroup_manifest.json" \
+  --output-dir "$W11_EXP" --gpu 0 --resume
+python scripts/w9_local_actions.py --manifest "$W11_EXP/bgroup_manifest.json" \
+  --cache-dir "$W11_EXP" --actions report/w11_frozen30/actions.json \
+  --action-cache-dir "$W11_EXP/action_cache" --out-dir "$W11_EXP/all" \
+  --stage all --device cuda:0
+python scripts/w9_evaluate.py --predictions-dir "$W11_EXP/all" --paired "" \
+  --out-dir report/w11_frozen30_results
+python scripts/w10_budget_replay.py --actions report/w11_frozen30_results/actions.csv \
+  --features report/w11_frozen30_results/features.csv --gains report/w11_frozen30_results/gains.csv \
+  --out-dir report/w11_frozen30_results
 ```
 
 `prepare` 需要 GPU，`eval` 与诊断只需 CPU。拆分后的两个清单与仓库内使用的一致：各 27 窗、9 段。

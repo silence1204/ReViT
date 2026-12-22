@@ -1,0 +1,70 @@
+{
+  "task": "W11_frozen_development_expansion_6_batches_30_clips",
+  "preregistered_date": "2026-12-23",
+  "base_commit": "539a024b0fba655b705e018d3a729fce6ea94749",
+  "dataset_role": "development_expansion_not_final_test",
+  "selection_input": "仅使用预登记帧号与 GPSTime；未读取新片段位姿、预测、收益或误差",
+  "seqs": [
+    "boreas-2020-11-26-13-58",
+    "boreas-2020-12-01-13-26",
+    "boreas-2020-12-18-13-44"
+  ],
+  "new_bases_per_seq": [
+    6500,
+    6800,
+    7100,
+    7400,
+    7700,
+    8000,
+    8300,
+    8600,
+    8900,
+    9200
+  ],
+  "old_bases_per_seq": [
+    1000,
+    2200,
+    3400,
+    4600,
+    5800
+  ],
+  "stride": 20,
+  "batch_rule": "每条路线按 base 时间顺序，每五段一批；原三批 batch_id=0，新六批 batch_id=1/2",
+  "budget": {
+    "K_per_batch": 3,
+    "segments_per_batch": 5,
+    "baseline_windows": 90,
+    "candidate_windows": 60,
+    "policy_extra_windows": 18
+  },
+  "frozen_policies": {
+    "geometry_risk": "段内 geometry_risk_deg 较大侧为动作，H 优先破并列；按 max(H,T) 降序选三段，片段时间键破并列",
+    "low_confidence": "段内 depth_conf_mean 较小侧为动作，H 优先破并列；按 min(H,T) 升序选三段",
+    "random": "每批均匀选三段，选中段 H/T 各半；均值精确枚举"
+  },
+  "primary_metrics": {
+    "mean": "30 段平移 RPE 均值及相对同段 A 的变化",
+    "per_batch": "逐批均值、获益/受损数与输赢",
+    "random_p90": "并列报告逐段边际期望 P90 与每次完整 30 段分配 P90 的期望"
+  },
+  "secondary_analyses": [
+    "删除全局最大真实收益段，固定原选择不补位",
+    "几何选段与选侧的随机侧、事后较好侧、固定侧真值择优对照",
+    "相同几何选段与选侧的 S-H/S-T 免费重定标对照",
+    "全部有害 H/T 失败样本"
+  ],
+  "training_rule": "只有新批次仍存在明显选择空间才训练；本协议不训练、不改 VGGT 权重",
+  "holdout_rule": "不使用原 2021-01-15、2021-02-02、2021-03-02 旧留出集；最终测试需另留未查看路线",
+  "plan_sha256": {
+    "clips.json": "0ed408a061bee74031ca1f5297b2ddc1a31eb1a85ccb272b371b53d1d955430d",
+    "source_windows.json": "c385bb0c77154ec7dcc3b598c0274555057c4f76fc4755d4afe2d7f6cb45847d",
+    "actions.json": "d22df4ca8020fc5783fa6e254aee9fcd997b825d0e0d6983dde9ce67fcc04bdc"
+  },
+  "code_sha256": {
+    "w2_bgroup_manifest.py": "f3079209a4b0750f7e8dab76600640e06e2e10d5216a7d55c14583ebb731a3e6",
+    "w9_action_manifest.py": "63b7368e7b6a5a3a9bce55d1c670230a5931ad2f98a7c4502e0679aff67f2b32",
+    "w9_local_actions.py": "7eb7ce0a55a2480b35cf1d552a3d845a6588dd3a132e0bdc6b70e034c134fc09",
+    "w10_budget_replay.py": "f561b27936227ce128fde113b14170dbd0a65c3e3ec1515a63ca7ca3bf5a931c",
+    "w11_expansion_manifest.py": "4d9591a15f2dc2da51adc15df7c0f1ce1bd0f3f7df75dcba13b3383c3fe776b9"
+  }
+}

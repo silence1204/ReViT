@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.w9_action_manifest import ACTION_SPECS
 from scripts.w9_evaluate import assign_batch_ids, ht_training_labels
 from scripts.w9_local_actions import (
-    ACTIONS, anchor_scale, build_b2_edges, build_chain, replace_action_edges,
+    ACTIONS, anchor_scale, build_b2_edges, build_chain, load_actions, replace_action_edges,
 )
 
 
@@ -117,6 +117,29 @@ def test_committed_training_labels():
     print("test_committed_training_labels 通过")
 
 
+def test_committed_expansion_preregistration():
+    root = ROOT / "report/w11_frozen30"
+    clips = json.loads((root / "clips.json").read_text())
+    source = json.loads((root / "source_windows.json").read_text())
+    actions = load_actions(str(root / "actions.json"), "all")
+    availability = json.loads((root / "availability.json").read_text())
+    assert len(clips) == len(source) == 30 and len(actions) == 60
+    assert availability["total_windows"] == 150
+    assert availability["policy_extra_windows"] == 18
+    assert {row["batch_id"] for row in clips} == {1, 2}
+    assert {row["batch_id"] for row in actions} == {1, 2}
+    assert all(row["seq"].startswith("boreas-2020-") for row in clips)
+    for seq in {row["seq"] for row in clips}:
+        items = sorted((row for row in clips if row["seq"] == seq),
+                       key=lambda row: row["base_idx"])
+        assert [row["base_idx"] for row in items] == [6500 + 300 * i for i in range(10)]
+        for batch_id in (1, 2):
+            assert sum(row["batch_id"] == batch_id for row in items) == 5
+        for previous, current in zip(items, items[1:]):
+            assert current["base_idx"] > previous["base_idx"] + 220
+    print("test_committed_expansion_preregistration 通过")
+
+
 def test_committed_manifest_protocol():
     path = ROOT / "ReViT_W9_dev15_actions.json"
     rows = json.loads(path.read_text())
@@ -140,5 +163,6 @@ if __name__ == "__main__":
     test_training_labels_exclude_free_rescale_controls()
     test_batch_ids_follow_time_order()
     test_committed_training_labels()
+    test_committed_expansion_preregistration()
     test_committed_manifest_protocol()
     print("\ntests/test_w9_local_actions.py 全部通过")

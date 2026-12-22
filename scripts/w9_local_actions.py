@@ -328,6 +328,12 @@ def run(args):
         by_key[clip_key(row)].append(row)
     if any({r["action"] for r in rows} != {"H", "T"} for rows in by_key.values()):
         raise ValueError("每段必须同时具有 H/T 动作记录")
+    batch_ids = {}
+    for key, rows in by_key.items():
+        values = {int(r["batch_id"]) for r in rows if r.get("batch_id") is not None}
+        if len(values) > 1:
+            raise ValueError(f"同段 H/T 的 batch_id 不一致：{key} {sorted(values)}")
+        batch_ids[key] = values.pop() if values else None
 
     out_dir = Path(args.out_dir)
     prediction_root = out_dir / "predictions"
@@ -343,6 +349,8 @@ def run(args):
         for action in ("H", "T"):
             confidence = original_confidence(original_manifest, args.cache_dir, key, action)
             row = {"seq": seq, "group": group, "stride": stride, "base": base}
+            if batch_ids[key] is not None:
+                row["batch_id"] = batch_ids[key]
             row.update(side_features(windows, scale_info, base, stride, action, confidence))
             features.append(row)
         index.append(save_prediction(
@@ -393,6 +401,9 @@ def run(args):
     # 索引只存仓库内相对路径，避免把本机布局带入交付物。
     for row in index:
         row["path"] = str(Path(row["path"]).relative_to(out_dir))
+        key = (row["seq"], int(row["group"]), int(row["stride"]), int(row["base"]))
+        if batch_ids[key] is not None:
+            row["batch_id"] = batch_ids[key]
     atomic_csv(out_dir / "features.csv", features)
     atomic_json(out_dir / "predictions.json", index)
     atomic_json(out_dir / "run_summary.json", {

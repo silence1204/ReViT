@@ -21,6 +21,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import infer.cache as cache
+import scripts.w2_bgroup_manifest as w2
 import scripts.w3_bgroup_pair_observations as w3
 import scripts.w1_multi_seq_eval as w1
 from infer.cache import make_clip_id, make_window_id
@@ -91,6 +92,22 @@ def _result(mw, ate=None, rpe_rot=1.0):
         "ate": ate, "rpe_rot_mean": rpe_rot, "rpe_trans_mean": 0.01,
         "rpe_dir_mean": 0.5,
     }
+
+
+def test_same_group_different_base_is_distinct():
+    with tempfile.TemporaryDirectory() as tmp:
+        seq_dir = os.path.join(tmp, "seq", "applanix")
+        os.makedirs(seq_dir)
+        with open(os.path.join(seq_dir, "camera_poses.csv"), "w") as f:
+            f.write("GPSTime\n" + "".join(f"{i}\n" for i in range(4000)))
+        src = [{"seq": "seq", "group": 0, "stride": 20, "frame_idxs": [base]}
+               for base in (1000, 2000)]
+        with patch.object(w2, "_png_status", return_value=True):
+            windows, clips = w2.expand_bgroup(src, seq_dir=tmp, offsets=(0, 2, 4),
+                                              protocol="triple")
+    assert len(windows) == 6 and len(clips) == 2
+    assert [clip["base_idx"] for clip in clips] == [1000, 2000]
+    print("test_same_group_different_base_is_distinct 通过")
 
 
 def test_expected_shared_pairs():
@@ -285,6 +302,7 @@ def test_recomputed_labels_match_w1():
 
 
 if __name__ == "__main__":
+    test_same_group_different_base_is_distinct()
     test_expected_shared_pairs()
     test_duplicate_result_rejected()
     test_identity_conflict_rejected()

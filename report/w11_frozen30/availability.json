@@ -1,0 +1,10 @@
+{
+  "baseline_windows": 90,
+  "candidate_windows": 60,
+  "total_windows": 150,
+  "policy_extra_windows": 18,
+  "baseline_unique_images": 360,
+  "action_unique_images": 480,
+  "missing_baseline_images": 336,
+  "missing_action_images": 453
+}
