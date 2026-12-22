@@ -1,0 +1,180 @@
+{
+  "task": "W10_cpu_non_learning_budget_replay",
+  "K_values": [
+    0,
+    1,
+    2,
+    3,
+    5
+  ],
+  "policies": [
+    "random",
+    "fixed_H",
+    "fixed_T",
+    "fixed_alternate",
+    "low_confidence",
+    "geometry_risk",
+    "gt_risk",
+    "oracle_gain"
+  ],
+  "n_dates": 3,
+  "n_clips": 15,
+  "segments_per_date": 5,
+  "main_K": 3,
+  "timing": "offline_cpu_replay_cached_metrics_not_deployment",
+  "peak_gpu_mem_mb": 0.0,
+  "random_semantics": {
+    "enumeration_count_per_date": {
+      "0": 1,
+      "1": 10,
+      "2": 40,
+      "3": 80,
+      "5": 32
+    },
+    "mean": "每日期用 combinations+product 精确枚举；ALL 按各日期五段等权合并精确均值。",
+    "p90": "对逐段边际期望 RPE 直接取 P90；ALL 合并全部片段，不按日期平均 P90。",
+    "benefit_harmed": "以每段被执行概率 K/5 及执行后 H/T 各半计算获益/受损期望计数。",
+    "sensitivity": "沿用原 K/5 边际概率和原边际期望，删除片段后不重枚举、不重新归一化。"
+  },
+  "sensitivity_semantics": {
+    "removed": {
+      "key": [
+        "boreas-2020-12-18-13-44",
+        12,
+        20,
+        4600
+      ],
+      "action": "T",
+      "gain": 0.2101466009795151,
+      "date": "boreas-2020-12-18-13-44"
+    },
+    "rule": "K=3 全局只去掉最大真实收益段；确定性策略复用原选择且空出不补位。",
+    "n_calls_retained": "确定性策略为原选择在保留段上的调用数；random 为原边际概率下的期望数。"
+  },
+  "S_controls_semantics": "S-H/S-T 不参与 H/T 预算回放，仅列全段应用的诊断对照。",
+  "S_controls": [
+    {
+      "date": "boreas-2020-11-26-13-58",
+      "action": "S-H",
+      "n_segments": 5,
+      "mean_rpe_trans": 0.3352884835531657,
+      "p90_rpe_trans": 0.5189374977470644,
+      "mean_gain": -0.016439577662023995,
+      "n_benefit": 1,
+      "n_harmed": 4
+    },
+    {
+      "date": "boreas-2020-11-26-13-58",
+      "action": "S-T",
+      "n_segments": 5,
+      "mean_rpe_trans": 0.3129609358041122,
+      "p90_rpe_trans": 0.47194551648612565,
+      "mean_gain": 0.005887970087029545,
+      "n_benefit": 3,
+      "n_harmed": 2
+    },
+    {
+      "date": "boreas-2020-12-01-13-26",
+      "action": "S-H",
+      "n_segments": 5,
+      "mean_rpe_trans": 0.3794097182066393,
+      "p90_rpe_trans": 0.5021081757705816,
+      "mean_gain": -0.0009584276002687464,
+      "n_benefit": 2,
+      "n_harmed": 3
+    },
+    {
+      "date": "boreas-2020-12-01-13-26",
+      "action": "S-T",
+      "n_segments": 5,
+      "mean_rpe_trans": 0.37763959902281646,
+      "p90_rpe_trans": 0.4792571163023382,
+      "mean_gain": 0.0008116915835540584,
+      "n_benefit": 1,
+      "n_harmed": 4
+    },
+    {
+      "date": "boreas-2020-12-18-13-44",
+      "action": "S-H",
+      "n_segments": 5,
+      "mean_rpe_trans": 0.8847602896952939,
+      "p90_rpe_trans": 1.0833208252699627,
+      "mean_gain": -0.001089123975242634,
+      "n_benefit": 4,
+      "n_harmed": 1
+    },
+    {
+      "date": "boreas-2020-12-18-13-44",
+      "action": "S-T",
+      "n_segments": 5,
+      "mean_rpe_trans": 0.8767836656597312,
+      "p90_rpe_trans": 1.0580316984454532,
+      "mean_gain": 0.006887500060320062,
+      "n_benefit": 2,
+      "n_harmed": 3
+    },
+    {
+      "date": "ALL",
+      "action": "S-H",
+      "n_segments": 15,
+      "mean_rpe_trans": 0.5331528304850329,
+      "p90_rpe_trans": 1.0410250487651416,
+      "mean_gain": -0.006162376412511792,
+      "n_benefit": 7,
+      "n_harmed": 8
+    },
+    {
+      "date": "ALL",
+      "action": "S-T",
+      "n_segments": 15,
+      "mean_rpe_trans": 0.52246140016222,
+      "p90_rpe_trans": 1.0203467914339355,
+      "mean_gain": 0.004529053910301222,
+      "n_benefit": 6,
+      "n_harmed": 9
+    }
+  ],
+  "decision": {
+    "main_K": 3,
+    "baseline_rpe_trans": 0.5269904540725212,
+    "random_rpe_trans": 0.5303246113933411,
+    "oracle_exact_rpe_trans": 0.49713929528776807,
+    "oracle_at_most_rpe_trans": 0.49713929528776807,
+    "oracle_exact_reduction_pct": 5.6644591100402,
+    "oracle_at_most_reduction_pct": 5.6644591100402,
+    "space_over_random_pct": 6.297137993510269,
+    "dates_oracle_better_than_random": [
+      "boreas-2020-11-26-13-58",
+      "boreas-2020-12-01-13-26",
+      "boreas-2020-12-18-13-44"
+    ],
+    "n_dates_oracle_better_than_random": 3,
+    "max_gain_removed": {
+      "seq": "boreas-2020-12-18-13-44",
+      "group": 12,
+      "action": "T",
+      "gain": 0.2101466009795151
+    },
+    "after_removal_oracle_exact_rpe_trans": 0.4734349657265868,
+    "after_removal_random_rpe_trans": 0.4974462653774393,
+    "after_removal_oracle_reduction_pct": 3.4609788408698012,
+    "after_removal_space_over_random_pct": 4.8961896202456465,
+    "after_removal_oracle_better_than_random": true,
+    "mean_signed_gain": {
+      "H": -0.019208717882956673,
+      "T": 0.008094860146890252,
+      "S-H": -0.006162376412511792,
+      "S-T": 0.004529053910301222
+    },
+    "negative_H_T_actions": 20,
+    "negative_H_T_fraction": 0.6666666666666666,
+    "H_not_better_than_S_H": true,
+    "T_not_better_than_S_T": false,
+    "best_deployable_policy": "geometry_risk",
+    "best_deployable_rpe_trans": 0.5144472719165454,
+    "gt_risk_rpe_trans": 0.5081349163648327,
+    "recommendation_code": "expand_actions_train_gain_predictor",
+    "recommendation_zh": "达到本轮扩样判据，可扩大动作数据集并训练首个收益预测器；仍需独立数据验证。",
+    "decision_scope": "仅 3 个开发日期 15 段的可行性判断，不是顶会录用门槛或盲测结论。"
+  }
+}

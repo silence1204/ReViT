@@ -240,7 +240,12 @@ def evaluate(predictions_dir, boreas_root, paired_path, out_dir):
     atomic_csv(out / "gains.csv", gains)
     feature_rows = read_csv(Path(predictions_dir) / "features.csv")
     atomic_csv(out / "features.csv", feature_rows)
-    atomic_json(out / "evaluation_summary.json", summarize(actions, baseline_check))
+    summary = summarize(actions, baseline_check)
+    run_summary_path = Path(predictions_dir) / "run_summary.json"
+    if run_summary_path.is_file():
+        with run_summary_path.open() as f:
+            summary["inference_run"] = json.load(f)
+    atomic_json(out / "evaluation_summary.json", summary)
     print(f"评价完成：{len(gains)} 段，A 平移 RPE 均值 "
           f"{baseline_check.get('mean_rpe_trans')}，输出 {out_dir}")
 

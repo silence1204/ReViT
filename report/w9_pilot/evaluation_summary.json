@@ -441,5 +441,19 @@
     "total_ms": 12485.45026825741,
     "note": "仅八窗 VGGT 前向；缓存命中沿用首次实测值，不含离线枚举或选择耗时"
   },
-  "target_dir_invalid_total": 0
+  "target_dir_invalid_total": 0,
+  "inference_run": {
+    "stage": "pilot",
+    "n_clips": 3,
+    "n_action_windows": 6,
+    "newly_inferred": 6,
+    "cache_hits": 0,
+    "status_counts": {
+      "ok": 15
+    },
+    "model_load_sec": 12.03579308418557,
+    "wall_sec": 26.638119427952915,
+    "device": "cuda:0",
+    "gt_used": false
+  }
 }

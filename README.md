@@ -194,6 +194,43 @@ PG0−B2 的误差均值差仅 −4.32×10⁻⁶，覆盖率均值差为 −1.99
 
 产物：[逐段结果](computer:///home/member/ljq2/report/p1_tail/tail_per_clip.csv)、[汇总含分日期与停止条件](computer:///home/member/ljq2/report/p1_tail/tail_summary.json)、[脚本](file:///home/member/ljq2/scripts/w9_tail_window.py)。
 
+### W9/W10 首尾对称局部重推与固定预算回放（2026-12-22）
+
+本轮只在三个开发日期的 15 段 stride 20 片段上实验，不读取旧留出集。每段保留原 12 个输出节点，分别实施 H（补首端）、T（补尾端）、S-H/S-T（只重定标）。30 个新增八帧窗口全部推理成功；首次核查缺少的 24 张图已按整数 GPSTime 从 Boreas 官方存储补齐。pilot 的 T 动作在 10⁻⁶ 容差内复现上述 P1 旧结果，全量 A 与已提交 B2 配对表的 ATE、旋转 RPE、平移 RPE 逐段最大绝对差均为 0。
+
+| 动作 | 平移 RPE (m) ↓ | 旋转 RPE (°) ↓ | ATE (m) ↓ | ATE P90 (m) | 目标边方向误差 (°) | 平移 RPE 损害率 |
+|---|---:|---:|---:|---:|---:|---:|
+| A 原 B2 | **0.526990** | 0.456578 | 0.752263 | 1.493443 | — | — |
+| H 补首端 | 0.546199 | 0.447795 | 0.793832 | **1.456155** | 1.194 | 73.3% |
+| T 补尾端 | 0.518896 | **0.442663** | 0.742477 | 1.514719 | 1.331 | 60.0% |
+| S-H 只重定标 | 0.533153 | 0.456578 | 0.758057 | 1.515502 | 1.232 | 53.3% |
+| S-T 只重定标 | 0.522461 | 0.456578 | **0.740613** | 1.491015 | 1.847 | 60.0% |
+
+H/T 共 30 个候选动作中 20 个为负收益。T 的平移 RPE 优于 S-T，但 ATE 略逊于 S-T；H 的平移 RPE 弱于 S-H。因此结果不支持“局部重推全面优于只重定标”，只用于检验固定预算下是否存在选择空间。
+
+每日期 K=3（三日期共增加 9 窗，相对原 45 窗为 20%）的整体回放如下。随机均值由每日期 80 种分配精确枚举得到；真值风险与真实收益仅为离线诊断，不是可部署方法。
+
+| 策略 | 平移 RPE (m) ↓ | P90 (m) | 获益段数 | 受损段数 |
+|---|---:|---:|---:|---:|
+| 随机精确期望 | 0.530325 | 1.030098 | 3.0（期望） | 6.0（期望） |
+| 均匀全 H / 全 T / 交替 | 0.532952 / 0.530459 / 0.538634 | — | — | — |
+| 低置信度 | 0.522511 | 0.965430 | 3 | 6 |
+| 几何风险 | **0.514447** | 0.955386 | 5 | 4 |
+| 真值风险诊断 | 0.508135 | 0.955386 | 6 | 3 |
+| 真实收益上限 | **0.497139** | 0.943558 | 9 | 0 |
+
+| 第 6 节判据 | 实测证据 |
+|---|---|
+| 恰好 K 的理想降幅 | 5.664%（0.526990 → 0.497139 m），达到 5% |
+| 相对随机的空间 | 6.297 个百分点（以 A 为分母），超过 2 个百分点 |
+| 分日期理想值优于随机 | 3/3 日期 |
+| 去最大收益段敏感性 | 删除 12-18 g12 的 T（单段收益 0.210147 m）后，剩余 14 段 Oracle 为 0.473435 m、随机为 0.497446 m；Oracle 相对保留段 A 仍降 3.461% |
+| 可放弃版本 | K=3 时与恰好 K 的理想值相同，实际仍调用 9 窗 |
+
+这些开发集证据满足指南的扩样判据，下一步可以扩大动作数据集并训练首个收益预测器；本轮未训练网络，也不把该结果表述为独立测试或部署收益。30 窗累计实测前向耗时 60.31 s，单窗均值 2.010 s，不含模型加载、离线枚举与候选预计算。全量运行实际新推 24 窗并复用 pilot 6 窗。
+
+产物：[W9 动作表](computer:///home/member/ljq2/report/w9_local_actions/actions.csv)、[逐边表](computer:///home/member/ljq2/report/w9_local_actions/edges.csv)、[收益表](computer:///home/member/ljq2/report/w9_local_actions/gains.csv)、[W10 预算表](computer:///home/member/ljq2/report/w10_budget_replay/budget.csv)、[敏感性表](computer:///home/member/ljq2/report/w10_budget_replay/sensitivity.csv)、[预算曲线](computer:///home/member/ljq2/report/w10_budget_replay/budget_curve.png)、[风险收益散点图](computer:///home/member/ljq2/report/w10_budget_replay/risk_gain_scatter.png)、[完整汇总与决策证据](computer:///home/member/ljq2/report/w10_budget_replay/summary.json)。
+
 ### 复现命令
 
 ```bash
@@ -247,6 +284,22 @@ python scripts/w7_cloud_eval.py --cloud-manifest "$WORK/cloud_manifest_holdout9.
 python scripts/w9_tail_window.py --manifest "$DEV_CACHE/bgroup_manifest.json" \
   --cache-dir "$DEV_CACHE" --tail-cache-dir /var/tmp/ljq2/experiments/tail_w9 \
   --out-dir report/p1_tail
+
+# W9：生成清单并只下载缺图，先跑 pilot，再复用缓存跑全量
+W9_EXP=/var/tmp/ljq2/experiments/w9_local_actions
+python scripts/w9_action_manifest.py --manifest "$DEV_CACHE/bgroup_manifest.json" --fetch
+python scripts/w9_local_actions.py --manifest "$DEV_CACHE/bgroup_manifest.json" \
+  --cache-dir "$DEV_CACHE" --action-cache-dir "$W9_EXP/cache" \
+  --out-dir "$W9_EXP/pilot" --stage pilot --device cuda:0
+python scripts/w9_local_actions.py --manifest "$DEV_CACHE/bgroup_manifest.json" \
+  --cache-dir "$DEV_CACHE" --action-cache-dir "$W9_EXP/cache" \
+  --out-dir "$W9_EXP/all" --stage all --device cuda:0
+python scripts/w9_evaluate.py --predictions-dir "$W9_EXP/all" --out-dir report/w9_local_actions
+
+# W10：纯 CPU，不读取 GT 文件；随机均值使用精确枚举
+python scripts/w10_budget_replay.py --actions report/w9_local_actions/actions.csv \
+  --features report/w9_local_actions/features.csv --gains report/w9_local_actions/gains.csv \
+  --out-dir report/w10_budget_replay
 ```
 
 `prepare` 需要 GPU，`eval` 与诊断只需 CPU。拆分后的两个清单与仓库内使用的一致：各 27 窗、9 段。

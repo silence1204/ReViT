@@ -21,3 +21,4 @@ venv/
 !report/cloud/*.png
 !report/cloud_*/*.png
 !report/diagnosis/*.png
+!report/w10_budget_replay/*.png
