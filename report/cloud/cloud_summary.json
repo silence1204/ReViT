@@ -1,0 +1,139 @@
+{
+  "n_clips": 6,
+  "n_windows": 18,
+  "n_directed_pairs_per_clip": 22,
+  "source_priority": [
+    2,
+    0,
+    4
+  ],
+  "confidence_threshold": 1.0,
+  "common_pixel_min": 32,
+  "noise_scales": {
+    "rot_rad": 0.001058945844039821,
+    "trans_normalized": 0.02333252031247782,
+    "n_rotation_divergences": 1035,
+    "n_translation_divergences": 1035,
+    "estimator": "\u6240\u6709\u7269\u7406\u5e27\u5bf9\u9010\u6765\u6e90\u8de8\u7a97\u5206\u6b67\u7684\u6b63\u503c\u4e2d\u4f4d\u6570\uff1b\u4e0d\u4f7f\u7528 GT"
+  },
+  "noise_scales_source": "/var/tmp/ljq2/experiments/pg_dev_rotfix_5XrCbV/pose_graph_summary.json",
+  "solver": "trf",
+  "max_nfev": 100,
+  "tol": 1e-06,
+  "methods": {
+    "B0_fixed": {
+      "n_clips": 6,
+      "depth_rel_error": {
+        "mean": 0.11082656852148261,
+        "median": 0.10676981414629447,
+        "p90": 0.15823603776383086,
+        "n": 6
+      },
+      "reprojection_coverage": {
+        "mean": 0.6648247909768648,
+        "median": 0.6371738082567576,
+        "p90": 0.7970754958082147,
+        "n": 6
+      },
+      "common_valid_ratio": {
+        "mean": 0.6644567056433416,
+        "median": 0.6369017627658182,
+        "p90": 0.796735716954611,
+        "n": 6
+      }
+    },
+    "B2_equal": {
+      "n_clips": 6,
+      "depth_rel_error": {
+        "mean": 0.11069994581018412,
+        "median": 0.10678183647081596,
+        "p90": 0.15794184291441543,
+        "n": 6
+      },
+      "reprojection_coverage": {
+        "mean": 0.6647534519078299,
+        "median": 0.6370879789658592,
+        "p90": 0.7971448466840172,
+        "n": 6
+      },
+      "common_valid_ratio": {
+        "mean": 0.6644567056433416,
+        "median": 0.6369017627658182,
+        "p90": 0.796735716954611,
+        "n": 6
+      }
+    },
+    "PG0": {
+      "n_clips": 6,
+      "depth_rel_error": {
+        "mean": 0.11069562227954242,
+        "median": 0.10677367660117576,
+        "p90": 0.15795210552923655,
+        "n": 6
+      },
+      "reprojection_coverage": {
+        "mean": 0.6647514637145974,
+        "median": 0.6370877767767169,
+        "p90": 0.7971728498802231,
+        "n": 6
+      },
+      "common_valid_ratio": {
+        "mean": 0.6644567056433416,
+        "median": 0.6369017627658182,
+        "p90": 0.796735716954611,
+        "n": 6
+      }
+    }
+  },
+  "comparisons": {
+    "PG0_minus_B2": {
+      "depth_rel_error_mean": {
+        "mean": -4.32353064169777e-06,
+        "median": -1.5073337106034923e-05,
+        "n": 6
+      },
+      "reprojection_coverage_mean": {
+        "mean": -1.9881932324753806e-06,
+        "median": -3.942688274582995e-06,
+        "n": 6
+      }
+    },
+    "B2_minus_B0": {
+      "depth_rel_error_mean": {
+        "mean": -0.0001266227112984864,
+        "median": -7.352826482197664e-05,
+        "n": 6
+      },
+      "reprojection_coverage_mean": {
+        "mean": -7.133906903492952e-05,
+        "median": -8.582929089839819e-05,
+        "n": 6
+      }
+    }
+  },
+  "typical": {
+    "key": [
+      "boreas-2020-11-26-13-58",
+      0,
+      5,
+      1000
+    ],
+    "rule": "PG0-B2\u7247\u6bb5\u8bef\u5dee\u5dee\u6700\u63a5\u8fd1\u4e2d\u4f4d\u6570"
+  },
+  "failure": {
+    "key": [
+      "boreas-2020-12-18-13-44",
+      0,
+      20,
+      1000
+    ],
+    "rule": "PG0\u7247\u6bb5\u5e73\u5747\u8bef\u5dee\u6700\u5927"
+  },
+  "coordinate_unit": "\u5404\u7247\u6bb5B2\u76f8\u90bb\u6b65\u957f\u4e2d\u4f4d\u6570=1\uff1b\u672a\u4f7f\u7528GT Sim(3)\u5bf9\u9f50\u70b9\u4e91",
+  "evidence_boundary": "\u4ec5\u8bc4\u4ef7\u540c\u6e90\u9884\u6d4b\u7684\u8de8\u89c6\u56fe\u4e00\u81f4\u6027\u4e0e\u8986\u76d6\u7387\uff0c\u4e0d\u4ee3\u8868\u7edd\u5bf9\u4e09\u7ef4\u7cbe\u5ea6",
+  "plots": [
+    "cloud_typical.png",
+    "cloud_failure.png"
+  ],
+  "example_ply": "example_cloud.ply"
+}

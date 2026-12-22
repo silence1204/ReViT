@@ -65,16 +65,18 @@ def assert_identity(T_wc_i, T_wc_j, tol=1e-6):
 
 def so3_log(R):
     """旋转矩阵 -> 轴角 (3,)。向量形式 Log(R)。"""
+    R = np.asarray(R, dtype=np.float64)
     cos_theta = (np.trace(R) - 1.0) / 2.0
     cos_theta = np.clip(cos_theta, -1.0, 1.0)
     theta = np.arccos(cos_theta)
-    if theta < 1e-10:
-        return np.zeros(3)
-    ln = (theta / (2.0 * np.sin(theta))) * np.array([
+    vee = np.array([
         R[2, 1] - R[1, 2],
         R[0, 2] - R[2, 0],
         R[1, 0] - R[0, 1],
     ])
+    if theta < 1e-3:
+        return 0.5 * vee
+    ln = (theta / (2.0 * np.sin(theta))) * vee
     return ln
 
 

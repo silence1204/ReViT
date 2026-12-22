@@ -18,3 +18,4 @@ venv/
 *.npz
 *.png
 !report/figures/*.png
+!report/cloud/*.png

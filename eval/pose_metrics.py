@@ -11,9 +11,17 @@ from geometry.pose import to_4x4, inv_se3, relative_pose
 
 
 def rot_deg(R1, R2):
+    R1 = np.asarray(R1, dtype=np.float64)
+    R2 = np.asarray(R2, dtype=np.float64)
     R = R1.T @ R2
-    c = np.clip((np.trace(R) - 1) / 2, -1, 1)
-    return float(np.degrees(np.arccos(c)))
+    vee = np.array([
+        R[2, 1] - R[1, 2],
+        R[0, 2] - R[2, 0],
+        R[1, 0] - R[0, 1],
+    ])
+    sin_theta = 0.5 * np.linalg.norm(vee)
+    cos_theta = (np.trace(R) - 1) / 2
+    return float(np.degrees(np.arctan2(sin_theta, cos_theta)))
 
 
 def compute_ate(pred_xyz, gt_xyz, umeyama_align):

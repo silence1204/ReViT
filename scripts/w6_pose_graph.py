@@ -308,10 +308,13 @@ def main():
         subset = [r for r in rows if r["method"] == method]
         summary = w5.summarize_method(subset, baseline=b2)
         summary["runtime_sec"] = w5._aggregate([r["runtime_sec"] for r in subset])
+        summary["runtime_scope"] = ("least_squares 求解；不含构图与 B2 初始化"
+                                    if method.startswith("PG") else "相邻边整理与轨迹拼接")
         summary["sim3_scale"] = w5._aggregate([r["sim3_scale"] for r in subset])
         summary.update(_paired_summary(subset, pg_adj, "PG-adj"))
         if method.startswith("PG"):
             summary["solver_success_n"] = int(sum(bool(r.get("solver_success")) for r in subset))
+            summary["solver_total_n"] = len(subset)
         methods[method] = summary
     by_stride, by_seq = {}, {}
     for stride in sorted({r["stride"] for r in rows}):
@@ -349,13 +352,16 @@ def main():
     w5.write_csv_atomic(csv_path, rows, fields)
 
     print(f"\n{'方法':<10}{'ATE均值':>10}{'ATE中位':>10}{'ATE P90':>10}"
-          f"{'ΔB2均值':>11}{'ΔB2中位':>11}{'胜B2':>8}{'退化>10%':>10}{'耗时均值s':>10}")
+          f"{'ΔB2均值':>11}{'ΔB2中位':>11}{'胜B2':>8}{'退化>10%':>10}"
+          f"{'求解成功':>10}{'阶段耗时s':>10}")
     for method in METHODS:
         r = methods[method]
+        solved = (f"{r['solver_success_n']}/{r['solver_total_n']}"
+                  if method.startswith("PG") else "—")
         print(f"{method:<10}{r['ate']['mean']:>10.4f}{r['ate']['median']:>10.4f}"
               f"{r['ate']['p90']:>10.4f}{r['delta_ate_vs_B2']['mean']:>11.4f}"
               f"{r['delta_ate_vs_B2']['median']:>11.4f}{r['win_rate_vs_B2']:>8.3f}"
-              f"{r['degraded_vs_B2_over_10pct']:>10}{r['runtime_sec']['mean']:>10.3f}")
+              f"{r['degraded_vs_B2_over_10pct']:>10}{solved:>10}{r['runtime_sec']['mean']:>10.3f}")
     print(f"输出: {path}, {csv_path}; 图表: {output['plots']}")
 
 

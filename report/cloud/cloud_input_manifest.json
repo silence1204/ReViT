@@ -1,0 +1,812 @@
+[
+  {
+    "seq": "boreas-2020-11-26-13-58",
+    "group": 0,
+    "stride": 5,
+    "base_idx": 1000,
+    "offset": 0,
+    "frame_idxs": [
+      1000,
+      1005,
+      1010,
+      1015,
+      1020,
+      1025,
+      1030,
+      1035
+    ],
+    "timestamps": [
+      1606417147547613,
+      1606417147797614,
+      1606417148047616,
+      1606417148297617,
+      1606417148547618,
+      1606417148797620,
+      1606417149047622,
+      1606417149297624
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417147547613.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417147797614.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417148047616.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417148297617.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417148547618.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417148797620.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417149047622.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417149297624.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-11-26-13-58__b1000_s5/off0/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-11-26-13-58",
+    "group": 0,
+    "stride": 5,
+    "base_idx": 1000,
+    "offset": 2,
+    "frame_idxs": [
+      1010,
+      1015,
+      1020,
+      1025,
+      1030,
+      1035,
+      1040,
+      1045
+    ],
+    "timestamps": [
+      1606417148047616,
+      1606417148297617,
+      1606417148547618,
+      1606417148797620,
+      1606417149047622,
+      1606417149297624,
+      1606417149547625,
+      1606417149797626
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417148047616.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417148297617.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417148547618.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417148797620.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417149047622.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417149297624.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417149547625.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417149797626.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-11-26-13-58__b1000_s5/off2/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-11-26-13-58",
+    "group": 0,
+    "stride": 5,
+    "base_idx": 1000,
+    "offset": 4,
+    "frame_idxs": [
+      1020,
+      1025,
+      1030,
+      1035,
+      1040,
+      1045,
+      1050,
+      1055
+    ],
+    "timestamps": [
+      1606417148547618,
+      1606417148797620,
+      1606417149047622,
+      1606417149297624,
+      1606417149547625,
+      1606417149797626,
+      1606417150047628,
+      1606417150297629
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417148547618.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417148797620.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417149047622.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417149297624.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417149547625.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417149797626.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417150047628.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417150297629.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-11-26-13-58__b1000_s5/off4/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-11-26-13-58",
+    "group": 0,
+    "stride": 20,
+    "base_idx": 1000,
+    "offset": 0,
+    "frame_idxs": [
+      1000,
+      1020,
+      1040,
+      1060,
+      1080,
+      1100,
+      1120,
+      1140
+    ],
+    "timestamps": [
+      1606417147547613,
+      1606417148547618,
+      1606417149547625,
+      1606417150547631,
+      1606417151547636,
+      1606417152547643,
+      1606417153547648,
+      1606417154547654
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417147547613.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417148547618.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417149547625.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417150547631.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417151547636.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417152547643.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417153547648.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417154547654.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-11-26-13-58__b1000_s20/off0/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-11-26-13-58",
+    "group": 0,
+    "stride": 20,
+    "base_idx": 1000,
+    "offset": 2,
+    "frame_idxs": [
+      1040,
+      1060,
+      1080,
+      1100,
+      1120,
+      1140,
+      1160,
+      1180
+    ],
+    "timestamps": [
+      1606417149547625,
+      1606417150547631,
+      1606417151547636,
+      1606417152547643,
+      1606417153547648,
+      1606417154547654,
+      1606417155547660,
+      1606417156547666
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417149547625.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417150547631.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417151547636.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417152547643.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417153547648.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417154547654.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417155547660.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417156547666.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-11-26-13-58__b1000_s20/off2/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-11-26-13-58",
+    "group": 0,
+    "stride": 20,
+    "base_idx": 1000,
+    "offset": 4,
+    "frame_idxs": [
+      1080,
+      1100,
+      1120,
+      1140,
+      1160,
+      1180,
+      1200,
+      1220
+    ],
+    "timestamps": [
+      1606417151547636,
+      1606417152547643,
+      1606417153547648,
+      1606417154547654,
+      1606417155547660,
+      1606417156547666,
+      1606417157547672,
+      1606417158547678
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417151547636.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417152547643.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417153547648.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417154547654.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417155547660.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417156547666.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417157547672.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-11-26-13-58/camera/1606417158547678.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-11-26-13-58__b1000_s20/off4/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-12-01-13-26",
+    "group": 0,
+    "stride": 5,
+    "base_idx": 1000,
+    "offset": 0,
+    "frame_idxs": [
+      1000,
+      1005,
+      1010,
+      1015,
+      1020,
+      1025,
+      1030,
+      1035
+    ],
+    "timestamps": [
+      1606847238145423,
+      1606847238395424,
+      1606847238645425,
+      1606847238895426,
+      1606847239145427,
+      1606847239395428,
+      1606847239645429,
+      1606847239895430
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847238145423.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847238395424.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847238645425.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847238895426.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847239145427.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847239395428.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847239645429.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847239895430.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-12-01-13-26__b1000_s5/off0/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-12-01-13-26",
+    "group": 0,
+    "stride": 5,
+    "base_idx": 1000,
+    "offset": 2,
+    "frame_idxs": [
+      1010,
+      1015,
+      1020,
+      1025,
+      1030,
+      1035,
+      1040,
+      1045
+    ],
+    "timestamps": [
+      1606847238645425,
+      1606847238895426,
+      1606847239145427,
+      1606847239395428,
+      1606847239645429,
+      1606847239895430,
+      1606847240145432,
+      1606847240395433
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847238645425.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847238895426.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847239145427.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847239395428.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847239645429.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847239895430.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847240145432.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847240395433.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-12-01-13-26__b1000_s5/off2/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-12-01-13-26",
+    "group": 0,
+    "stride": 5,
+    "base_idx": 1000,
+    "offset": 4,
+    "frame_idxs": [
+      1020,
+      1025,
+      1030,
+      1035,
+      1040,
+      1045,
+      1050,
+      1055
+    ],
+    "timestamps": [
+      1606847239145427,
+      1606847239395428,
+      1606847239645429,
+      1606847239895430,
+      1606847240145432,
+      1606847240395433,
+      1606847240645434,
+      1606847240895435
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847239145427.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847239395428.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847239645429.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847239895430.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847240145432.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847240395433.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847240645434.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847240895435.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-12-01-13-26__b1000_s5/off4/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-12-01-13-26",
+    "group": 0,
+    "stride": 20,
+    "base_idx": 1000,
+    "offset": 0,
+    "frame_idxs": [
+      1000,
+      1020,
+      1040,
+      1060,
+      1080,
+      1100,
+      1120,
+      1140
+    ],
+    "timestamps": [
+      1606847238145423,
+      1606847239145427,
+      1606847240145432,
+      1606847241145436,
+      1606847242145441,
+      1606847243145445,
+      1606847244145449,
+      1606847245145454
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847238145423.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847239145427.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847240145432.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847241145436.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847242145441.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847243145445.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847244145449.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847245145454.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-12-01-13-26__b1000_s20/off0/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-12-01-13-26",
+    "group": 0,
+    "stride": 20,
+    "base_idx": 1000,
+    "offset": 2,
+    "frame_idxs": [
+      1040,
+      1060,
+      1080,
+      1100,
+      1120,
+      1140,
+      1160,
+      1180
+    ],
+    "timestamps": [
+      1606847240145432,
+      1606847241145436,
+      1606847242145441,
+      1606847243145445,
+      1606847244145449,
+      1606847245145454,
+      1606847246145458,
+      1606847247145463
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847240145432.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847241145436.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847242145441.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847243145445.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847244145449.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847245145454.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847246145458.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847247145463.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-12-01-13-26__b1000_s20/off2/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-12-01-13-26",
+    "group": 0,
+    "stride": 20,
+    "base_idx": 1000,
+    "offset": 4,
+    "frame_idxs": [
+      1080,
+      1100,
+      1120,
+      1140,
+      1160,
+      1180,
+      1200,
+      1220
+    ],
+    "timestamps": [
+      1606847242145441,
+      1606847243145445,
+      1606847244145449,
+      1606847245145454,
+      1606847246145458,
+      1606847247145463,
+      1606847248145467,
+      1606847249145471
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847242145441.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847243145445.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847244145449.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847245145454.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847246145458.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847247145463.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847248145467.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-01-13-26/camera/1606847249145471.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-12-01-13-26__b1000_s20/off4/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-12-18-13-44",
+    "group": 0,
+    "stride": 5,
+    "base_idx": 1000,
+    "offset": 0,
+    "frame_idxs": [
+      1000,
+      1005,
+      1010,
+      1015,
+      1020,
+      1025,
+      1030,
+      1035
+    ],
+    "timestamps": [
+      1608317179459829,
+      1608317179959832,
+      1608317180459834,
+      1608317180959836,
+      1608317181459839,
+      1608317181959841,
+      1608317182459845,
+      1608317182959847
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317179459829.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317179959832.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317180459834.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317180959836.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317181459839.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317181959841.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317182459845.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317182959847.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-12-18-13-44__b1000_s5/off0/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-12-18-13-44",
+    "group": 0,
+    "stride": 5,
+    "base_idx": 1000,
+    "offset": 2,
+    "frame_idxs": [
+      1010,
+      1015,
+      1020,
+      1025,
+      1030,
+      1035,
+      1040,
+      1045
+    ],
+    "timestamps": [
+      1608317180459834,
+      1608317180959836,
+      1608317181459839,
+      1608317181959841,
+      1608317182459845,
+      1608317182959847,
+      1608317183459849,
+      1608317183959852
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317180459834.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317180959836.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317181459839.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317181959841.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317182459845.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317182959847.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317183459849.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317183959852.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-12-18-13-44__b1000_s5/off2/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-12-18-13-44",
+    "group": 0,
+    "stride": 5,
+    "base_idx": 1000,
+    "offset": 4,
+    "frame_idxs": [
+      1020,
+      1025,
+      1030,
+      1035,
+      1040,
+      1045,
+      1050,
+      1055
+    ],
+    "timestamps": [
+      1608317181459839,
+      1608317181959841,
+      1608317182459845,
+      1608317182959847,
+      1608317183459849,
+      1608317183959852,
+      1608317184459854,
+      1608317184959857
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317181459839.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317181959841.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317182459845.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317182959847.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317183459849.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317183959852.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317184459854.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317184959857.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-12-18-13-44__b1000_s5/off4/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-12-18-13-44",
+    "group": 0,
+    "stride": 20,
+    "base_idx": 1000,
+    "offset": 0,
+    "frame_idxs": [
+      1000,
+      1020,
+      1040,
+      1060,
+      1080,
+      1100,
+      1120,
+      1140
+    ],
+    "timestamps": [
+      1608317179459829,
+      1608317181459839,
+      1608317183459849,
+      1608317185459859,
+      1608317187459870,
+      1608317189459879,
+      1608317191459890,
+      1608317193459899
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317179459829.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317181459839.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317183459849.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317185459859.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317187459870.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317189459879.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317191459890.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317193459899.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-12-18-13-44__b1000_s20/off0/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-12-18-13-44",
+    "group": 0,
+    "stride": 20,
+    "base_idx": 1000,
+    "offset": 2,
+    "frame_idxs": [
+      1040,
+      1060,
+      1080,
+      1100,
+      1120,
+      1140,
+      1160,
+      1180
+    ],
+    "timestamps": [
+      1608317183459849,
+      1608317185459859,
+      1608317187459870,
+      1608317189459879,
+      1608317191459890,
+      1608317193459899,
+      1608317195459910,
+      1608317197459919
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317183459849.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317185459859.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317187459870.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317189459879.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317191459890.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317193459899.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317195459910.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317197459919.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-12-18-13-44__b1000_s20/off2/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  },
+  {
+    "seq": "boreas-2020-12-18-13-44",
+    "group": 0,
+    "stride": 20,
+    "base_idx": 1000,
+    "offset": 4,
+    "frame_idxs": [
+      1080,
+      1100,
+      1120,
+      1140,
+      1160,
+      1180,
+      1200,
+      1220
+    ],
+    "timestamps": [
+      1608317187459870,
+      1608317189459879,
+      1608317191459890,
+      1608317193459899,
+      1608317195459910,
+      1608317197459919,
+      1608317199459928,
+      1608317201459939
+    ],
+    "paths": [
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317187459870.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317189459879.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317191459890.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317193459899.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317195459910.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317197459919.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317199459928.png",
+      "/var/tmp/ljq2/data/boreas/boreas-2020-12-18-13-44/camera/1608317201459939.png"
+    ],
+    "cloud_path": "/var/tmp/ljq2/experiments/cloud18_vH0El0/boreas-2020-12-18-13-44__b1000_s20/off4/cloud.npz",
+    "weights_sha256": "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0",
+    "rgb_shape": [
+      8,
+      434,
+      518,
+      3
+    ]
+  }
+]

@@ -5,7 +5,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from geometry.pose import relative_pose, se3_log
+from geometry.pose import relative_pose, se3_log, so3_log
+from eval.pose_metrics import rot_deg
 import scripts.w6_pose_graph as w6
 
 
@@ -107,9 +108,24 @@ def test_pg_adj_uses_only_adjacent_observations():
     print("test_pg_adj_uses_only_adjacent_observations 通过")
 
 
+def test_small_angle_rotation_metrics():
+    for angle in (1.49e-8, 1e-4):
+        R = np.array([[1.0, 0.0, 0.0],
+                      [0.0, np.cos(angle), -np.sin(angle)],
+                      [0.0, np.sin(angle), np.cos(angle)]])
+        if angle == 1e-4:
+            R = R.astype(np.float32).astype(np.float64)
+        np.testing.assert_allclose(np.linalg.norm(so3_log(R)), angle, rtol=1e-5, atol=1e-12)
+        measured = rot_deg(np.eye(3), R)
+        np.testing.assert_allclose(measured, np.degrees(angle), rtol=1e-5, atol=1e-10)
+        assert measured > 0.0
+    print("test_small_angle_rotation_metrics 通过")
+
+
 if __name__ == "__main__":
     test_se3_exp_log_roundtrip()
     test_graph_counts_weights_and_window_invariance()
     test_cross_step_residual_is_not_derived_from_b2()
     test_pg_adj_uses_only_adjacent_observations()
+    test_small_angle_rotation_metrics()
     print("\ntests/test_pose_graph.py 全部通过")
