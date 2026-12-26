@@ -368,7 +368,9 @@ def _migrate_legacy(ready, out_dir):
 
 
 def main():
+    global SEQ_DIR
     ap = argparse.ArgumentParser()
+    ap.add_argument("--seq-dir", default=SEQ_DIR, help="Boreas root containing GT for the manifest")
     ap.add_argument("--manifest", type=str, default=MANIFEST, help="窗口清单 JSON 路径")
     ap.add_argument("--max-windows", type=int, default=0)
     ap.add_argument("--gpu", type=int, default=1)
@@ -380,6 +382,7 @@ def main():
     ap.add_argument("--migrate-legacy-cache", action="store_true",
                     help="为无 commit 块的旧缓存补写摘要后退出")
     args = ap.parse_args()
+    SEQ_DIR = args.seq_dir
 
     out_dir = args.output_dir or CACHE_DIR
     formal_dir = os.path.abspath(CACHE_DIR)
