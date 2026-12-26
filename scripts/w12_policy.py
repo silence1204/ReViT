@@ -19,12 +19,18 @@ HISTORY = ("w9_local_actions_review", "w11_frozen30_results")
 BASES = {
     0: tuple(1000 + 300 * g for g in GROUPS),
     **{b: tuple(6500 + 1500 * (b - 1) + 300 * i for i in range(5))
-       for b in (1, 2, 3, 4)},
+       for b in (1, 2, 3, 4, 5)},
 }
 
 
+# W12-R1 is fixed before new inference. No data-dependent fallback.
+NEW_SEQS = ("boreas-2020-11-26-13-58", "boreas-2020-12-01-13-26")
+NEW_BATCHES = (3, 4, 5)
+
+
 def validate_split(clips, batches):
-    expected = {((seq, g, STRIDE, base), b) for seq in DEV_SEQS for b in batches
+    expected = {((seq, g, STRIDE, base), b) for b in batches
+                for seq in (NEW_SEQS if b in NEW_BATCHES else DEV_SEQS)
                 for g, base in zip(GROUPS, BASES[b])}
     if (len(clips) != len(expected) or
             {(c["key"], c["batch_id"]) for c in clips} != expected or

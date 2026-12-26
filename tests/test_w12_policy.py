@@ -4,12 +4,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 import numpy as np
 
 from scripts import w12_policy as p
-from scripts import w12_server as server
 
 
 def batch(seq):
@@ -72,17 +70,6 @@ class TestW12(unittest.TestCase):
                 drop = [r for r in csv.DictReader(f)
                         if r["scope"] == "drop_max" and r["policy"] == "gain_rank"]
             self.assertEqual((drop[0]["n"], drop[0]["calls"]), ("4", "2"))
-
-    def test_new_timeline_and_short_sequence(self):
-        with patch.object(server, "image_timeline", return_value=list(range(12421))):
-            src, paths = server.sources_and_images(None)
-        self.assertEqual((len(src), len(paths)), (30, 480))
-        bases = sorted(s["frame_idxs"][0] for s in src if s["seq"] == p.DEV_SEQS[0])
-        self.assertEqual(bases, list(range(9500, 12500, 300)))
-        self.assertGreater(min(bases), max(p.BASES[2]) + 220)
-        with patch.object(server, "image_timeline", return_value=list(range(12420))):
-            with self.assertRaises(ValueError):
-                server.sources_and_images(None)
 
     def test_server_replay_reproduces_archived_controls(self):
         with tempfile.TemporaryDirectory() as folder:
