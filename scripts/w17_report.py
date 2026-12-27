@@ -29,13 +29,13 @@ def translation_targets(gt, nodes):
     return np.array([relative_pose(gt[i], gt[j])[:3, 3] for i, j in zip(nodes, nodes[1:])])
 
 
-def long_metrics(edges, gt):
+def long_metrics(edges, gt, nodes=graph.NODES):
     check(edges.shape == (59, 4, 4), "Expected exactly 59 consecutive edges")
     poses = [np.eye(4)]
     for edge in edges:
         poses.append(poses[-1] @ edge)
-    m = w9.w5.clip_metrics(np.stack(poses), gt, graph.NODES)
-    target = translation_targets(gt, graph.NODES)
+    m = w9.w5.clip_metrics(np.stack(poses), gt, nodes)
+    target = translation_targets(gt, nodes)
     path = float(np.linalg.norm(target, axis=1).sum())
     vectors = edges[:, :3, 3]
     length = np.linalg.norm(vectors, axis=1).sum()

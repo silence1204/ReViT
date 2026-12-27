@@ -69,24 +69,24 @@ def solve(n, rows, mode):
     return x, len(anchors)-1
 
 
-def fuse(windows, mode):
+def fuse(windows, mode, nodes=NODES):
     """Scale translations in each local gauge and fuse by physical edge, across block boundaries."""
-    check(len(windows) == 27, "Expected 27 windows")
+    check(len(windows) == 27 and len(nodes) == 60, "Expected 27 windows and 60 nodes")
     for t, w in enumerate(windows):
-        check(sorted(w["frame_idxs"]) == list(NODES[2*t:2*t+8]), "Invalid physical frame mapping")
+        check(sorted(w["frame_idxs"]) == list(nodes[2*t:2*t+8]), "Invalid physical frame mapping")
     rows = links(windows)
     x, extra = solve(len(windows), rows, mode)
     ratios = {(r["i"], r["j"]): r["log_ratio"] for r in rows if r["log_ratio"] is not None}
     cycles = [abs(ratios[i, i+1]+ratios[i+1, i+2]-ratios[i, i+2])
               for i in range(len(windows)-2)
               if all(k in ratios for k in ((i, i+1), (i+1, i+2), (i, i+2)))]
-    candidates = [[] for _ in NODES[1:]]
+    candidates = [[] for _ in nodes[1:]]
     for t, w in enumerate(windows):
         local = w9.frame_map(w["frame_idxs"])
         T = np.array(w["T_wc"], dtype=float, copy=True)
         T[:, :3, 3] *= np.exp(x[t])
         for k in range(2*t, 2*t+7):
-            z = relative_pose(T[local[NODES[k]]], T[local[NODES[k+1]]])
+            z = relative_pose(T[local[nodes[k]]], T[local[nodes[k+1]]])
             candidates[k].append(dict(offset=2*t, _Z=z))
     edges = np.stack([w9.w5.select_pose(c, "B2_equal") for c in candidates])
     check(np.isfinite(edges).all(), "Invalid fused edges")

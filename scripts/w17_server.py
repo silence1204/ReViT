@@ -32,34 +32,44 @@ SOURCE = report.SOURCE
 
 def new_plan(root, out, fetch):
     check(set(DATES).isdisjoint(set(old.DATES) | set(old.w15.DATES)), "Reused W15/W16 date")
+    orders = {b: graph.orders(b) for b in graph.BASES}
+    return build_plan(root, out, fetch, DATES, graph.NODES, orders, PATH_DIGEST, 81)
+
+
+def build_plan(root, out, fetch, dates, nodes, orders, path_digest, per_track):
+    """Shared six-track preflight. Keep CSV indices and ordered inputs in the manifest."""
     plan, gt, paths, audit = {}, {}, [], {}
-    for seq in DATES:
+    for seq in dates:
         rel = f"{seq}/applanix/camera_poses.csv"
         if fetch and not (root / rel).is_file():
             fetch_missing(root, rel)
         gt[seq] = file_sha256(root / rel)
         times = image_timeline(root, seq)
-        audit[seq] = audit_timeline(seq, times, graph.NODES[0], graph.NODES[-1])
-        plan[seq] = {i: dict(path=f"{seq}/camera/{times[i]}.png") for i in graph.NODES}
+        audit[seq] = audit_timeline(seq, times, nodes[0], nodes[-1])
+        plan[seq] = {i: dict(path=f"{seq}/camera/{times[i]}.png") for i in nodes}
         paths.extend(v["path"] for v in plan[seq].values())
-    check(len(set(paths)) == len(paths) == 360, "Incomplete W17 plan")
+    check(len(set(paths)) == len(paths) == 360, "Incomplete plan")
     digest = sha("\n".join(sorted(paths)).encode())
-    check(digest == PATH_DIGEST, f"W17 path digest mismatch: {digest}")
-    orders = {b: graph.orders(b) for b in graph.BASES}
+    check(digest == path_digest, f"path digest mismatch: {digest}")
     calls = [tuple(ids) for block in orders.values() for ids in block.values()]
-    check(len(set(calls)) == len(calls) == 81 and set().union(*calls) == set(graph.NODES),
-          "Invalid W17 window plan")
+    check(len(set(calls)) == len(calls) == per_track and set().union(*calls) == set(nodes),
+          "Invalid window plan")
     atomic_json(out / "timeline.json", audit)
     atomic_json(out / "manifest.json", dict(images=plan, orders=orders, timelines=gt))
     return plan, gt, [p for p in paths if not (root / p).is_file()]
 
 
 def infer(plan, root, cache, runner, version):
+    orders = {b: graph.orders(b) for b in graph.BASES}
+    return infer_windows(plan, root, cache, runner, version, orders, "W17", 486)
+
+
+def infer_windows(plan, root, cache, runner, version, orders, tag, total):
     results, stats = {}, []
     for seq, frames in plan.items():
-        for b in graph.BASES:
+        for b, calls in orders.items():
             block = results[seq, b] = {}
-            for name, ids in graph.orders(b).items():
+            for name, ids in calls.items():
                 sig = sha(json.dumps([version, name, ids, [frames[i] for i in ids]],
                                      sort_keys=True).encode())
                 path = cache / seq / str(b) / (name+".npz")
@@ -68,12 +78,12 @@ def infer(plan, root, cache, runner, version):
                                                       lambda: inf.capture(runner, paths, False))
                 block[name] = dict(frame_idxs=ids, **data)
                 stats.append(dict(seq=seq, base=b, window=name, signature=sig, hit=int(hit), seconds=seconds))
-            print(f"W17 {len(stats)}/486 windows, {sum(r['hit'] for r in stats)} reused", flush=True)
-    check(len(stats) == 486, "Missing W17 calls")
+            print(f"{tag} {len(stats)}/{total} windows, {sum(r['hit'] for r in stats)} reused", flush=True)
+    check(len(stats) == total, f"Missing {tag} calls")
     return results, stats
 
 
-def gpu_stage(args, plan, missing, root, out, meta):
+def gpu_stage(args, plan, missing, root, out, meta, predict=None):
     import torch
     from infer.vggt_runner import VGGTRunner
     check(args.gpu is not None and 0 <= args.gpu < torch.cuda.device_count(), "Set the allocated --gpu")
@@ -84,7 +94,7 @@ def gpu_stage(args, plan, missing, root, out, meta):
         with ThreadPoolExecutor(max_workers=4) as pool:
             for n, _ in enumerate(pool.map(partial(fetch_missing, root), missing), 1):
                 if n % 30 == 0 or n == len(missing):
-                    print(f"W17 downloaded {n}/{len(missing)}", flush=True)
+                    print(f"{meta['protocol']} downloaded {n}/{len(missing)}", flush=True)
     for mapping in plan.values():
         for frame in mapping.values():
             frame["sha256"] = file_sha256(root / frame["path"])
@@ -97,7 +107,8 @@ def gpu_stage(args, plan, missing, root, out, meta):
     torch.cuda.reset_peak_memory_stats()
     runner = VGGTRunner(device=f"cuda:{args.gpu}")
     start = time.perf_counter()
-    results, stats = infer(plan, root, args.out_dir.resolve() / "cache" / version, runner, version)
+    predict = predict or infer
+    results, stats = predict(plan, root, args.out_dir.resolve() / "cache" / version, runner, version)
     torch.cuda.synchronize()
     meta.update(wall_sec=time.perf_counter()-start, reused=sum(r["hit"] for r in stats),
                 peak_mib=torch.cuda.max_memory_allocated()/2**20)
