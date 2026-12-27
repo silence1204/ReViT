@@ -13,6 +13,8 @@ import json
 import os
 import sys
 import tempfile
+from contextlib import contextmanager
+from unittest.mock import patch
 
 import numpy as np
 
@@ -30,6 +32,13 @@ REQUIRED = {
     "mean_depth_consistency_error": 0.1,
     "mean_valid_depth_ratio": 0.8,
 }
+
+
+@contextmanager
+def _cache_dir():
+    """Use a synthetic model identity like the other cache-only tests."""
+    with tempfile.TemporaryDirectory() as folder, patch("infer.cache.weights_summary", return_value="test-weights"):
+        yield folder
 
 
 def _scores(**extra):
@@ -50,7 +59,7 @@ def _fake_window(seq, base, stride, offset, n=8):
 
 
 def test_save_and_load_roundtrip():
-    with tempfile.TemporaryDirectory() as run_dir:
+    with _cache_dir() as run_dir:
         clip_id, wid, T_wc, K, ts = _fake_window("boreas-x", 1000, 5, 0)
         frame_idxs = list(range(1000, 1000 + 8 * 5, 5))
         save_window_cache(
@@ -63,14 +72,15 @@ def test_save_and_load_roundtrip():
         )
         hit = load_window_cache(run_dir, clip_id, wid)
         assert hit is not None and hit["legacy"] is False
-        np.testing.assert_allclose(hit["poses"]["T_wc"], T_wc)
-        assert hit["scores"]["depth_cv"] == 0.05
+        with hit["poses"] as poses:
+            np.testing.assert_allclose(poses["T_wc"], T_wc)
+            assert hit["scores"]["depth_cv"] == 0.05
         print("test_save_and_load_roundtrip 通过")
 
 
 def test_three_windows_no_collision():
     """同一 clip 的 W0/W1/W2 三个 offset 互不冲突, 各自独立缓存。"""
-    with tempfile.TemporaryDirectory() as run_dir:
+    with _cache_dir() as run_dir:
         clip_id = make_clip_id("boreas-x", 1000, 5)
         for offset in (0, 2, 4):
             ts = [1e9 + (1000 + k * 5) * 0.05 for k in range(offset, offset + 8)]
@@ -86,13 +96,14 @@ def test_three_windows_no_collision():
             wid = make_window_id(clip_id, offset, ts)
             hit = load_window_cache(run_dir, clip_id, wid)
             assert hit is not None
-            assert hit["scores"]["offset"] == float(offset)
+            with hit["poses"]:
+                assert hit["scores"]["offset"] == float(offset)
         print("test_three_windows_no_collision 通过")
 
 
 def test_stale_timestamp_returns_none():
     """输入时间戳被改动 → 缓存视为失效 (防止错帧)。"""
-    with tempfile.TemporaryDirectory() as run_dir:
+    with _cache_dir() as run_dir:
         clip_id, wid, T_wc, K, ts = _fake_window("boreas-x", 1000, 5, 0)
         save_window_cache(run_dir, clip_id, wid, list(range(8)), ts,
                           ["/img/x.png"] * 8, T_wc, K,
@@ -105,21 +116,22 @@ def test_stale_timestamp_returns_none():
 
 def test_invalid_score_is_null():
     """无效分数写 null, 不用 0 代替。"""
-    with tempfile.TemporaryDirectory() as run_dir:
+    with _cache_dir() as run_dir:
         clip_id, wid, T_wc, K, ts = _fake_window("boreas-x", 1000, 5, 0)
         save_window_cache(run_dir, clip_id, wid, list(range(8)), ts,
                           ["/img/x.png"] * 8, T_wc, K,
                           [1.0] * 8, [1.0] * 8,
                           _scores(depth_cv=float("nan"), dc_error=0.08), 1.0)
         hit = load_window_cache(run_dir, clip_id, wid)
-        assert hit["scores"]["depth_cv"] is None
-        assert hit["scores"]["dc_error"] == 0.08
+        with hit["poses"]:
+            assert hit["scores"]["depth_cv"] is None
+            assert hit["scores"]["dc_error"] == 0.08
         print("test_invalid_score_is_null 通过")
 
 
 def test_identity_and_array_shape_are_checked():
     """帧索引/路径不符或数组缺帧时，缓存不得命中。"""
-    with tempfile.TemporaryDirectory() as run_dir:
+    with _cache_dir() as run_dir:
         clip_id, wid, T_wc, K, ts = _fake_window("boreas-x", 1000, 5, 0)
         frame_idxs = list(range(1000, 1040, 5))
         paths = [f"/img/{i}.png" for i in frame_idxs]
@@ -143,7 +155,7 @@ def test_identity_and_array_shape_are_checked():
 
 def test_interrupted_write_is_miss():
     """完成标记缺失(模拟中断)时不得命中, 避免新旧文件混用。"""
-    with tempfile.TemporaryDirectory() as run_dir:
+    with _cache_dir() as run_dir:
         clip_id, wid, T_wc, K, ts = _fake_window("boreas-x", 1000, 5, 0)
         save_window_cache(run_dir, clip_id, wid, list(range(8)), ts,
                           ["/img/x.png"] * 8, T_wc, K,
@@ -158,7 +170,7 @@ def test_interrupted_write_is_miss():
 
 def test_tampered_data_is_miss():
     """数据体被改写后摘要不符 → 不得命中。"""
-    with tempfile.TemporaryDirectory() as run_dir:
+    with _cache_dir() as run_dir:
         clip_id, wid, T_wc, K, ts = _fake_window("boreas-x", 1000, 5, 0)
         save_window_cache(run_dir, clip_id, wid, list(range(8)), ts,
                           ["/img/x.png"] * 8, T_wc, K,
@@ -172,7 +184,7 @@ def test_tampered_data_is_miss():
 
 def test_version_bump_invalidates():
     """模型/信号/预处理版本变化都不得复用旧缓存。"""
-    with tempfile.TemporaryDirectory() as run_dir:
+    with _cache_dir() as run_dir:
         clip_id, wid, T_wc, K, ts = _fake_window("boreas-x", 1000, 5, 0)
         save_window_cache(run_dir, clip_id, wid, list(range(8)), ts,
                           ["/img/x.png"] * 8, T_wc, K,
@@ -198,7 +210,7 @@ def test_version_bump_invalidates():
 
 def test_legacy_cache_requires_opt_in_and_migrates():
     """无 commit 块的旧缓存默认拒绝, 显式允许后可迁移为带摘要格式。"""
-    with tempfile.TemporaryDirectory() as run_dir:
+    with _cache_dir() as run_dir:
         clip_id, wid, T_wc, K, ts = _fake_window("boreas-x", 1000, 5, 0)
         save_window_cache(run_dir, clip_id, wid, list(range(8)), ts,
                           ["/img/x.png"] * 8, T_wc, K,
