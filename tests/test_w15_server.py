@@ -121,6 +121,51 @@ class TestW15(unittest.TestCase):
             self.assertEqual(len(windows), 3)
             np.testing.assert_allclose(policy.reassemble(key, windows, name)[:, 0, 3], np.ones(11))
 
+    def test_timeline_prefix_duplicates_preserve_row_indices(self):
+        # January 19: eight ties well before the first selected row. Never deduplicate.
+        with tempfile.TemporaryDirectory() as td, redirect_stdout(StringIO()):
+            root = Path(td)
+            repeats = [77, 98, 100, 103, 105, 108, 111, 113]
+            for seq in policy.DATES:
+                path = root / seq / "applanix" / "camera_poses.csv"
+                path.parent.mkdir(parents=True)
+                t = list(range(9460))
+                if seq == policy.DATES[0]:
+                    for i in repeats:
+                        t[i+1] = t[i]
+                path.write_text("GPSTime\n" + "".join(f"{stamp}\n" for stamp in t), encoding="utf-8")
+            try:
+                manifest, paths, _ = server.preflight(root, policy.batches(), False, root)
+            except ValueError as exc:
+                self.fail(f"Unused prefix duplicates blocked the original plan: {exc}")
+            self.assertEqual((len(manifest), len(paths)), (60, 960))
+            for row in manifest:
+                for i, p in row["frames"].items():
+                    self.assertEqual(p, f"{row['seq']}/camera/{i}.png")
+            audit = json.loads((root / "timeline.json").read_text(encoding="utf-8"))
+            self.assertEqual(audit[policy.DATES[0]]["prefix_duplicate_left"], repeats)
+
+    def test_timeline_excludes_transitions_outside_the_selected_span(self):
+        times = list(range(3922))
+        times[100], times[101] = 101, 100
+        times[999] = times[1000]
+        times[3921] = times[3920]
+        with redirect_stdout(StringIO()):
+            audit = server.audit_timeline("example", times, 1000, 3920)
+        self.assertEqual((audit["start"], audit["end"]), (1000, 3920))
+
+    def test_timeline_reports_offending_pair(self):
+        with tempfile.TemporaryDirectory() as td, redirect_stdout(StringIO()):
+            root = Path(td)
+            for left, diff in ((1000, 0), (1205, -1), (1499, 0), (3919, 0)):
+                t = list(range(3921))
+                t[left+1] = t[left] + diff
+                with self.subTest(left=left), patch.object(server, "image_timeline", return_value=t), \
+                        patch.object(server, "file_sha256", return_value="x"):
+                    with self.assertRaisesRegex(ValueError, f"frames {left}/{left+1}"):
+                        server.preflight(root, policy.batches(), False, root)
+                    self.assertFalse((root / "manifest.json").exists())
+
     def test_bad_timeline_before_images(self):
         with tempfile.TemporaryDirectory() as td, redirect_stdout(StringIO()):
             for t in (list(range(3920)), list(range(3920)) + [3919]):

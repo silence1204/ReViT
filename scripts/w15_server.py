@@ -32,18 +32,33 @@ def fetch_missing(root, rel):
             time.sleep(2 ** attempt)
 
 
+def audit_timeline(seq, times, start, end):
+    """Check every transition in the closed input span, preserving absolute CSV indices."""
+    check(len(times) > end, f"{seq}: short timeline, need {end+1} rows, got {len(times)}")
+    ties = [i for i in range(start - 1) if times[i] == times[i+1]]
+    for i in range(start, end):
+        a, b = times[i], times[i+1]
+        if b <= a:
+            kind = "duplicate" if a == b else "reversed"
+            raise ValueError(f"{seq}: {kind} timeline at frames {i}/{i+1}, GPSTime {a}/{b}")
+    print(f"W15 timeline {seq}: {len(times)} rows, required frames {start}..{end}, "
+          f"unused prefix duplicate pairs={len(ties)}", flush=True)
+    return dict(rows=len(times), start=start, end=end, prefix_duplicate_left=ties)
+
+
 def preflight(root, groups, fetch, out):
-    times, digests = {}, {}
+    times, digests, audit = {}, {}, {}
     for seq in policy.DATES:
         rel = f"{seq}/applanix/camera_poses.csv"
         if fetch and not (root / rel).is_file():
             fetch_missing(root, rel)
         digests[seq] = file_sha256(root / rel)
         times[seq] = image_timeline(root, seq)
-        t = times[seq]
-        print(f"W15 timeline {seq}: {len(t)} rows, required frames 1000..3920", flush=True)
-        check(len(t) >= 3921 and all(a < b for a, b in zip(t[:3920], t[1:3921])),
-              f"{seq}: short, duplicate or reversed timeline")
+        clips = [c["key"] for (s, _), batch in groups.items() if s == seq for c in batch]
+        start = min(k[3] for k in clips)
+        end = max(k[3] + 11 * k[2] for k in clips)
+        audit[seq] = audit_timeline(seq, times[seq], start, end)
+    atomic_json(out / "timeline.json", audit)
     paths, manifest = set(), []
     for (seq, b), clips in groups.items():
         for c in clips:
