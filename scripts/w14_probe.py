@@ -37,6 +37,14 @@ def predict(features, train_labels, test_keys):
     train_dates, test_dates = ({k[0] for k in keys} for keys in (train_keys, test_keys))
     check(len(train_dates) == len(test_dates) == 1 and train_dates.isdisjoint(test_dates),
           "Overlapping or mixed train/test dates")
+    return fit_transfer(features, train_labels, test_keys)
+
+
+def fit_transfer(features, train_labels, test_keys):
+    """Pooled training dates, no feature statistics or supervision from evaluation dates."""
+    train_keys, test_keys = sorted(train_labels), sorted(test_keys)
+    check(train_keys and test_keys and {k[0] for k in train_keys}.isdisjoint(k[0] for k in test_keys),
+          "Overlapping or empty transfer split")
     train = [(k, s) for k in train_keys for s in SIDES]
     test = [(k, s) for k in test_keys for s in SIDES]
     y = []

@@ -38,14 +38,14 @@ def random_mean(labels, actions, k):
                           for t in labels.values()]))
 
 
-def evaluate(groups, labels, decisions, out):
+def evaluate(groups, labels, decisions, out, primary=PRIMARY, zero_cost=()):
     batches = {pair: [c["key"] for c in items] for pair, items in groups.items()}
     ids = {key: b for (_, b), batch in batches.items() for key in batch}
     plans = dict(decisions)
     for k in K_VALUES:
         plans["A", k] = dict.fromkeys(labels, "A")
         plans["matched_scale", k] = {key: "S-" + a[-1] if a != "A" else "A"
-                                     for key, a in plans[PRIMARY, k].items()}
+                                     for key, a in plans[primary, k].items()}
         plans["true_risk_D", k] = dict.fromkeys(labels, "A")
         for batch in batches.values():
             plans["true_risk_D", k].update(true_risk_d(batch, labels, k))
@@ -61,7 +61,9 @@ def evaluate(groups, labels, decisions, out):
     for (name, k), plan in plans.items():
         check(plan.keys() == labels.keys(), "Missing policy choices")
         calls = sum(a in PAID for a in plan.values())
-        if name not in ("joint_skip", "oracle_skip", "A", "oracle_free", "matched_scale"):
+        if name in zero_cost:
+            check(calls == 0, "Unexpected paid call in zero-cost plan")
+        elif name not in ("joint_skip", "oracle_skip", "A", "oracle_free", "matched_scale"):
             check(calls == k * len(batches), "Wrong number of calls")
         values = []
         for key, act in plan.items():

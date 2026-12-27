@@ -78,6 +78,13 @@ def extract(results, out):
 def evaluate_actions(root, groups, results, baseline, out):
     gt = {s: load_camera_poses(str(root / s / "applanix/camera_poses.csv"))[1]
           for s in w12.NEW_SEQS}
+    check(sum(map(len, groups.values())) == 30, "Expected 30 W14 clips")
+    return score_actions(groups, results, baseline, out, gt)
+
+
+def score_actions(groups, results, baseline, out, gt, full_window=None):
+    """Evaluate local edits and optional, explicitly named whole-window controls."""
+    full_window = full_window or {}
     labels, rows = {}, []
     for (seq, b), clips in groups.items():
         for c in clips:
@@ -85,6 +92,7 @@ def evaluate_actions(root, groups, results, baseline, out):
             nodes = k[3] + k[2] * np.arange(12)
             a = baseline[k]
             methods = inference.assemble(k, a, results[k])
+            methods.update({n: fn(k, results[k]) for n, fn in full_window.items()})
             reference, scale = measure(a, gt[seq], nodes)
             for side, spec in ACTION_SPECS.items():
                 error = []
@@ -96,7 +104,7 @@ def evaluate_actions(root, groups, results, baseline, out):
             labels[k] = {}
             for name, edges in methods.items():
                 check(np.isfinite(edges).all(), f"Invalid pose {k}: {name}")
-                if name != "A":
+                if name != "A" and name not in full_window:
                     keep = sorted(set(range(11)) - set(ACTION_SPECS[name[-1]]["replace_edges"]))
                     check(np.array_equal(a[keep], edges[keep]), "Modified non-target edges")
                 metrics = reference if name == "A" else measure(edges, gt[seq], nodes, scale)[0]
@@ -104,7 +112,7 @@ def evaluate_actions(root, groups, results, baseline, out):
                 rows.append(dict(**identity(k, b), action=name, gain=reference["rpe"]-metrics["rpe"],
                                  **{m: metrics[m] for m in ("rpe", "rot", "fixed", "ate")},
                                  risk_H=reference["risk_H"], risk_T=reference["risk_T"]))
-    check(len(rows) == 270, "Expected 30 x (A + two scale controls + six paid actions)")
+    check(len(rows) == len(baseline) * (9 + len(full_window)), "Incomplete action table")
     w12.write_table(out / "labels.csv", rows)
     return labels
 

@@ -94,8 +94,15 @@ def cached_call(path, signature, baseline, predict):
 
 def infer(plan, root, cache, runner, version, out):
     """Finish all 90 baseline windows before any intervention. Never cache dense maps."""
+    results, stats = infer_windows(plan, root, cache, runner, version, ORIGINAL + PAID, "W14")
+    w9.atomic_csv(out / "timing.csv", stats)
+    return results, stats
+
+
+def infer_windows(plan, root, cache, runner, version, names, stage):
+    """One ordered set of windows, so a policy can be frozen between stages."""
     results, stats = {}, []
-    for name in ORIGINAL + PAID:
+    for name in names:
         for key, mapping in plan.items():
             frames = window_ids(key[3])[name]
             paths = [str(root / mapping[i]["path"]) for i in frames]
@@ -108,8 +115,8 @@ def infer(plan, root, cache, runner, version, out):
             stats.append(dict(clip=w9.clip_name(key), window=name, signature=signature,
                               hit=int(hit), seconds=seconds))
             if len(stats) % 10 == 0:
-                print(f"W14 {len(stats)}/270 windows, {sum(r['hit'] for r in stats)} reused", flush=True)
-    w9.atomic_csv(out / "timing.csv", stats)
+                print(f"{stage} {len(stats)}/{len(plan)*len(names)} windows, "
+                      f"{sum(r['hit'] for r in stats)} reused", flush=True)
     return results, stats
 
 
