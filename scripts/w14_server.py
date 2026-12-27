@@ -48,7 +48,7 @@ def make_inputs(root, out):
     return plan, groups
 
 
-def provenance(root):
+def provenance(root, sequences=w12.NEW_SEQS):
     code = ROOT / "vggt_repo" / "vggt"
     for name in ("models/vggt.py", "models/aggregator.py", "heads/camera_head.py"):
         check((code / name).is_file(), f"Missing VGGT source {name}")
@@ -59,7 +59,7 @@ def provenance(root):
     return dict(commit=subprocess.check_output(
                     ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                 weights=weights_summary(), vggt_source=digest.hexdigest(),
-                gt={s: file_sha256(root / s / "applanix/camera_poses.csv") for s in w12.NEW_SEQS})
+                gt={s: file_sha256(root / s / "applanix/camera_poses.csv") for s in sequences})
 
 
 def extract(results, out):

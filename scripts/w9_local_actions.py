@@ -102,7 +102,11 @@ def build_b2_edges(windows, base, stride):
     ordered = [{"offset": o, "frame_idxs": windows[o]["frame_idxs"],
                 "T_wc": windows[o]["T_wc"]} for o in sorted(windows)]
     scale = sync_window_scale(ordered, ref_offset=REF_OFFSET)
-    synced = scale["T_wc_scaled"]
+    return fuse_synced(windows, base, stride, scale["T_wc_scaled"]), scale
+
+
+def fuse_synced(windows, base, stride, synced):
+    """B2 fusion in the center window's gauge, independent of the scale estimator."""
     maps = {o: frame_map(w["frame_idxs"]) for o, w in windows.items()}
     edges = []
     for edge in range(11):
@@ -110,7 +114,7 @@ def build_b2_edges(windows, base, stride):
         cands = [{"offset": o, "_Z": relative_pose(synced[o][maps[o][i]], synced[o][maps[o][j]])}
                  for o in sorted(windows) if i in maps[o] and j in maps[o]]
         edges.append(w5.select_pose(cands, "B2_equal"))
-    return edges, scale
+    return edges
 
 
 def direction_deg(t_a, t_b):
