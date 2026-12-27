@@ -33,10 +33,16 @@ def orders(base):
 
 def overlap_ratio(src, center, kind):
     """Pairwise distance ratios in six common frames. Cap leverage from long chords."""
+    ratio, n, _ = overlap_evidence(src, center, kind, 6)
+    return ratio, n
+
+
+def overlap_evidence(src, center, kind, expected):
+    """Return ratio, valid support and median absolute log deviation for pair fusion."""
     check(kind in ("adj", "pair"), "Unknown scale estimator")
     ia, ib = (w9.frame_map(w["frame_idxs"]) for w in (src, center))
     shared = sorted(set(ia) & set(ib))
-    check(len(shared) == 6, "Expected six common frames")
+    check(len(shared) == expected, f"Expected {expected} common frames")
     pairs = (list(combinations(shared, 2)) if kind == "pair" else list(zip(shared, shared[1:])))
     lengths = []
     for w, local in ((src, ia), (center, ib)):
@@ -46,17 +52,18 @@ def overlap_ratio(src, center, kind):
     valid = (a > 1e-6) & (b > 1e-6)
     n = int(valid.sum())
     if n < 2:
-        return None, n
+        return None, n, None
     a, b = a[valid], b[valid]
     if kind == "adj":
-        return float(np.median(b/a)), n
+        return float(np.median(b/a)), n, None
     weights = np.sqrt(np.minimum(a/np.median(a), 1.) * np.minimum(b/np.median(b), 1.))
     log_ratio = np.log(b) - np.log(a)
     order = np.argsort(log_ratio)
     cdf = np.cumsum(weights[order])
     # Average the two middle log ratios at an exact half-weight tie.
     lo, hi = (np.searchsorted(cdf, .5 * cdf[-1], side=s) for s in ("left", "right"))
-    return float(np.exp(.5*(log_ratio[order[lo]] + log_ratio[order[hi]]))), n
+    estimate = .5*(log_ratio[order[lo]] + log_ratio[order[hi]])
+    return float(np.exp(estimate)), n, float(np.median(np.abs(log_ratio - estimate)))
 
 
 def fuse(windows, name, kind, base):
