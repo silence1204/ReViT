@@ -15,8 +15,13 @@ def local_vectors(windows):
 
 def factor(windows, x, gt, nodes, norm):
     """Split fitted log scales into local GT calibration and centered residuals."""
+    return dict(windows=windows, **factor_vectors(local_vectors(windows), x, gt, nodes, norm))
+
+
+def factor_vectors(v, x, gt, nodes, norm):
+    """Equivalent scoring path for pre-frozen local translations."""
     check(norm in ("path", "rms"), "Unknown normalization")
-    v = local_vectors(windows)
+    check(v.shape == (27, 7, 3), "Expected 27 windows of seven camera-relative edges")
     t = translation_targets(gt, nodes)
     target = np.stack([t[i:i+7] for i in range(0, 54, 2)])
     p, g = (np.linalg.norm(z, axis=2) for z in (v, target))
@@ -32,7 +37,7 @@ def factor(windows, x, gt, nodes, norm):
     # Low-motion windows keep their original factor (up to the common gauge).
     residual = x-offset-base
     check(np.isfinite(residual).all(), "Invalid scale residual")
-    return dict(windows=windows, nodes=nodes, base=base, residual=residual,
+    return dict(nodes=nodes, base=base, residual=residual,
                 valid=valid, v=v*np.exp(base[:, None, None]), target=target)
 
 
