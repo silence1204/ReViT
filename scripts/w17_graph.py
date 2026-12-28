@@ -39,7 +39,7 @@ def links(windows):
 
 def solve(n, rows, mode):
     """Fix the earliest log-scale to zero in each connected component."""
-    check(mode in ("chain", "ls", "graph"), "Unknown synchronization method")
+    check(mode in ("chain", "ls", "graph", "spread", "huber"), "Unknown synchronization method")
     active = [r for r in rows if r["log_ratio"] is not None and
               (mode != "chain" or r["j"]-r["i"] == 1)]
     labels = np.arange(n)
@@ -56,11 +56,11 @@ def solve(n, rows, mode):
     M = A[:, unknown]
     y = np.array([r["log_ratio"] for r in active])
     w = np.ones(len(y))
-    if mode == "graph":
+    if mode in ("graph", "spread"):
         # Discount ambiguous overlap geometry. Pair samples are correlated.
         w = np.array([1./(1.+(r["mad"]/DELTA)**2) for r in active])
     weights = w
-    for _ in range(7 if mode == "graph" else 1):
+    for _ in range(7 if mode in ("graph", "huber") else 1):
         root = np.sqrt(weights)
         fit, _, rank, _ = np.linalg.lstsq(root[:, None]*M, root*y, rcond=None)
         check(rank == len(unknown) and np.isfinite(fit).all(), "Ill-conditioned scale constraints")
@@ -80,6 +80,19 @@ def fuse(windows, mode, nodes=NODES):
     cycles = [abs(ratios[i, i+1]+ratios[i+1, i+2]-ratios[i, i+2])
               for i in range(len(windows)-2)
               if all(k in ratios for k in ((i, i+1), (i+1, i+2), (i, i+2)))]
+    edges = fuse_at_scales(windows, nodes, x)
+    for r in rows:
+        r.update(log_scale_i=x[r["i"]], log_scale_j=x[r["j"]],
+                 used=int(r["log_ratio"] is not None and (mode != "chain" or r["j"] == r["i"]+1)))
+    info = dict(extra_components=int(extra), log_span=float(np.ptp(x)), cycles=len(cycles),
+                cycle_mae=float(np.mean(cycles)) if cycles else None)
+    return edges, info, rows
+
+
+def fuse_at_scales(windows, nodes, x):
+    """Fuse the same physical edges with prescribed window log scales."""
+    check(len(windows) == len(x) == 27 and len(nodes) == 60 and np.isfinite(x).all(),
+          "Bad scale vector or topology")
     candidates = [[] for _ in nodes[1:]]
     for t, w in enumerate(windows):
         local = w9.frame_map(w["frame_idxs"])
@@ -90,9 +103,4 @@ def fuse(windows, mode, nodes=NODES):
             candidates[k].append(dict(offset=2*t, _Z=z))
     edges = np.stack([w9.w5.select_pose(c, "B2_equal") for c in candidates])
     check(np.isfinite(edges).all(), "Invalid fused edges")
-    for r in rows:
-        r.update(log_scale_i=x[r["i"]], log_scale_j=x[r["j"]],
-                 used=int(r["log_ratio"] is not None and (mode != "chain" or r["j"] == r["i"]+1)))
-    info = dict(extra_components=int(extra), log_span=float(np.ptp(x)), cycles=len(cycles),
-                cycle_mae=float(np.mean(cycles)) if cycles else None)
-    return edges, info, rows
+    return edges
