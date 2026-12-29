@@ -69,7 +69,7 @@ def select(times, xyz, excluded, old_centers):
     return [], audit
 
 
-def measure(rows, x, query):
+def measure(rows, x, query, *, bidirectional=True):
     """Only predictions and local image indices enter the decision and the queries."""
     check([r["link"] for r in rows] == list(range(26)) and x.shape == (27,) and np.isfinite(x).all(),
           "Invalid W26 link order or scale")
@@ -82,7 +82,7 @@ def measure(rows, x, query):
         ids = bridge.indices(a, b)
         original = float(x[b] - x[a])
         fwd = query(ids)
-        rev = query(ids[::-1])
+        rev = query(ids[::-1]) if bidirectional else (None, None)
         offsets = bridge.offsets(original, fwd, rev)
         obs.update(a=a, b=b, original=original, fixed=FIXED, dev_gt=DEV_GT, forward=offsets["forward"],
                    bridge=offsets["bridge"], one_depth=None if fwd[1] is None else float(fwd[1] - original))

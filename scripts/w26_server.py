@@ -92,7 +92,7 @@ def receipt(out, plan, meta):
     print("W26 preflight OK", out / "W26_READY.md", flush=True)
 
 
-def infer(images, root, runner, cache, version, out):
+def infer(images, root, runner, cache, version, out, *, bidirectional=True):
     """No scene, GT interval, day labels or site coordinates as method inputs."""
     products, events, timing, evidence = {}, [], [], []
     for clip, frames in images.items():
@@ -123,7 +123,7 @@ def infer(images, root, runner, cache, version, out):
             w = capture(ids, "reverse" if reverse else "forward")
             return bridge.measure(windows[a], windows[b], w, reverse)
 
-        event = t.measure(rows, track["hard_x"], query)
+        event = t.measure(rows, track["hard_x"], query, bidirectional=bidirectional)
         events.append(dict(clip=clip, mode="s3", **event))
         keys = ["vectors"] + [m + suffix for m in t.BASE for suffix in ("_x", "_edges")]
         products[clip] = {k: track[k] for k in keys}
