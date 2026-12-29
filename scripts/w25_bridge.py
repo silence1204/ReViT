@@ -10,13 +10,13 @@ NEW = ("forward", "reverse", "paired_depth", "shared", "bridge")
 METHODS = HISTORY + NEW
 
 
-def select(mask):
+def select(mask, *, size=26):
     """Up to one event per track. Both sides must have a motion link."""
     mask = np.asarray(mask)
-    check(mask.shape == (26,) and np.isin(mask, [0, 1]).all(), "Invalid hard switches")
+    check(mask.shape == (size,) and np.isin(mask, [0, 1]).all(), "Invalid hard switches")
     changes = np.diff(np.r_[0, mask, 0].astype(int))
     runs = [(int(a), int(b)) for a, b in zip(np.flatnonzero(changes == 1), np.flatnonzero(changes == -1))
-            if a > 0 and b < 26 and b - a >= 2]
+            if a > 0 and b < size and b - a >= 2]
     return min(runs, key=lambda ab: (ab[0] - ab[1], ab[0]), default=None)
 
 
@@ -80,6 +80,6 @@ def render(track, a, b, correction):
     if correction is None or correction == 0.:
         return x, edges
     indices(a, b)
-    check(np.isfinite(correction), "Invalid log-scale adjustment")
-    adjusted = x + correction * np.clip((np.arange(27) - a) / (b - a), 0., 1.)
+    check(b < len(x) and np.isfinite(correction), "Invalid log-scale adjustment")
+    adjusted = x + correction * np.clip((np.arange(len(x)) - a) / (b - a), 0., 1.)
     return adjusted, motion.fuse(track["vectors"], adjusted, edges, 3, 1)

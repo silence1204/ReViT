@@ -49,10 +49,12 @@ def link(left, right, slot, original):
 
 def fuse(v, x, edges, slot, power):
     """Keep W20 rotations. Average only translations referring to the same physical edge."""
-    steps = np.arange(27)[:, None]*2+np.arange(7)
+    n = len(x)
+    check(v.shape == (n, 7, 3) and edges.shape == (2*n+5, 4, 4), "Wrong fusion topology")
+    steps = np.arange(n)[:, None]*2+np.arange(7)
     weights = variance(slot)**(-power)
-    total = np.zeros((59, 3))
-    mass = np.zeros(59)
+    total = np.zeros((len(edges), 3))
+    mass = np.zeros(len(edges))
     np.add.at(total, steps, v*np.exp(x[:, None, None])*weights[None, :, None])
     np.add.at(mass, steps, np.broadcast_to(weights, steps.shape))
     out = edges.copy()
@@ -64,8 +66,8 @@ def fuse(v, x, edges, slot, power):
 def predict(rec, slot):
     """Run all ablations on exactly the same predictions, without consulting GT or other modes."""
     v, x, edges = (rec[k] for k in ("vectors", "x", "edges"))
-    check(slot in (0, 3) and int(rec["extra"]) == 0 and v.shape == (27, 7, 3)
-          and x.shape == (27,) and edges.shape == (59, 4, 4)
+    check(slot in (0, 3) and int(rec["extra"]) == 0 and v.shape == (len(x), 7, 3)
+          and x.ndim == 1 and edges.shape == (2*len(x)+5, 4, 4)
           and all(np.isfinite(t).all() for t in (v, x, edges)), "Invalid W20 track")
     check(np.allclose(fuse(v, x, edges, slot, 0), edges, atol=1e-7, rtol=1e-7),
           "W20 translation replay mismatch")

@@ -71,7 +71,7 @@ def solve(n, rows, mode):
 
 def fuse(windows, mode, nodes=NODES):
     """Scale translations in each local gauge and fuse by physical edge, across block boundaries."""
-    check(len(windows) == 27 and len(nodes) == 60, "Expected 27 windows and 60 nodes")
+    check(len(windows) >= 2 and len(nodes) == 2*len(windows)+6, "Invalid eight-frame window schedule")
     for t, w in enumerate(windows):
         check(sorted(w["frame_idxs"]) == list(nodes[2*t:2*t+8]), "Invalid physical frame mapping")
     rows = links(windows)
@@ -91,7 +91,7 @@ def fuse(windows, mode, nodes=NODES):
 
 def fuse_at_scales(windows, nodes, x):
     """Fuse the same physical edges with prescribed window log scales."""
-    check(len(windows) == len(x) == 27 and len(nodes) == 60 and np.isfinite(x).all(),
+    check(len(windows) == len(x) and len(nodes) == 2*len(x)+6 and np.isfinite(x).all(),
           "Bad scale vector or topology")
     candidates = [[] for _ in nodes[1:]]
     for t, w in enumerate(windows):

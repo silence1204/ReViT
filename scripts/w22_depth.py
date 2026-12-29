@@ -133,7 +133,7 @@ def assemble(windows, nodes):
     edges, info, links = graph.fuse(windows, "chain", nodes)
     check(all(w["frame_idxs"] == list(nodes[2*i:2*i+8]) for i, w in enumerate(windows)),
           "Expected chronological W22 windows")
-    x = np.array([0.]+[r["log_scale_j"] for r in links[:26]])
+    x = np.array([0.]+[r["log_scale_j"] for r in links[:len(windows)-1]])
     v = bias.local_vectors(windows)
     rec = dict(vectors=v, edges=edges, extra=info["extra_components"], x=x)
     previous, rows = motion.predict(rec, 3)
